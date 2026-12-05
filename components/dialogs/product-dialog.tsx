@@ -299,6 +299,17 @@ export function ProductDialog({
       return;
     }
     if (costPrice < 0 || wholesalePrice < 0 || retailPrice < 0) return;
+    // El backend exige costo mayor a 0, al crear y al editar; sin este aviso
+    // respondía "Validation failed", sin decir qué faltaba.
+    if (costPrice <= 0) {
+      toast({
+        variant: "destructive",
+        title: "Falta el costo",
+        description:
+          "Cargá el costo del producto (mayor a $0). Sin costo no se puede calcular la ganancia.",
+      });
+      return;
+    }
     if (
       wholesaleMinQuantity !== undefined &&
       (!Number.isFinite(wholesaleMinQuantity) || wholesaleMinQuantity <= 0)

@@ -10,7 +10,11 @@ import {
   useProducts as useProductsHook,
   type UseProductsArgs,
 } from "@/hooks/useProducts";
-import type { CreateMovementRequest, MovementType } from "@/lib/api-types";
+import type {
+  CreateMovementRequest,
+  MovementType,
+  ProductRemoveOutcome,
+} from "@/lib/api-types";
 
 interface StockMovementInput {
   productId: string;
@@ -37,7 +41,7 @@ interface ProductContextType {
     id: string,
     productData: Partial<Product>
   ) => Promise<Product | null>;
-  removeProduct: (id: string) => Promise<void>;
+  removeProduct: (id: string) => Promise<ProductRemoveOutcome>;
 }
 
 const ProductContext = createContext<ProductContextType | undefined>(undefined);
@@ -326,13 +330,18 @@ export function ProductProvider({ children }: { children: React.ReactNode }) {
   };
 
   const removeProduct = async (id: string) => {
-    await productsApi.remove(id);
+    const outcome = await productsApi.remove(id);
 
-    await Promise.all([
-      removeProductFromProductsCaches(id),
-      mutate(["product", id], undefined, { revalidate: false }),
-    ]);
+    // Desactivado sigue existiendo (aparece en "Inactivos"): basta con
+    // volver a pedir las listas.
+    if (outcome === "deleted") {
+      await Promise.all([
+        removeProductFromProductsCaches(id),
+        mutate(["product", id], undefined, { revalidate: false }),
+      ]);
+    }
     await invalidateProducts();
+    return outcome;
   };
 
   return (
