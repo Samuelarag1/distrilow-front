@@ -11,7 +11,6 @@ import {
 import { emitAuthSync, subscribeAuthSync } from "@/lib/auth-live-sync";
 import { backendApi } from "@/lib/backend-api";
 import { readClientCookie } from "@/lib/client-cookies";
-import { readAvatars, saveAvatar } from "@/lib/user-avatar";
 import {
   applySession,
   clearSession,
@@ -59,11 +58,19 @@ const IDLE_LOGOUT_TIMEOUT_MS = resolveIdleLogoutTimeoutMs(
 // restore is retried on this schedule (the last value repeats).
 const RESTORE_RETRY_DELAYS_MS = [2_000, 5_000, 15_000, 30_000];
 
+// Where avatars used to be kept, per browser, before the profile photo moved
+// to the backend (doc 05). Removed once so no stale preference lingers.
+const LEGACY_AVATAR_STORE_KEY = "user-avatar-by-id";
+
 export interface User {
   id: string;
   email?: string;
+  /** The user's name, or their email while they have none (doc 05). */
   name?: string;
+  /** Whether `name` is a real name rather than the email standing in for it. */
+  hasName: boolean;
   role: UserRole;
+  /** The photo's signed URL; without one, the avatar shows the initials. */
   avatar?: string;
 }
 
@@ -77,7 +84,6 @@ interface UserContextType {
   branches: Branch[];
   needsOnboarding: boolean;
 
-  setAvatar: (avatar: string | null) => void;
   switchBranch: (id: string) => Promise<void>;
 
   logout: () => Promise<void>;
@@ -106,9 +112,6 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
     getActiveBranchId,
     () => null
   );
-  // Reading the avatars during hydration is safe: there is no user to render
-  // until the session store fills in after mount.
-  const [avatars, setAvatars] = useState(readAvatars);
   // Outcome of the page-load restore, for the screen shown while there is no
   // confirmed session (see SessionGate below).
   const [restoreStatus, setRestoreStatus] = useState<SessionGateStatus>("checking");
@@ -120,21 +123,24 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
 
   const currentUser = useMemo<User | null>(() => {
     if (!session.user) return null;
-    const avatar = avatars[session.user.id];
+    const { id, email, role, name, avatarUrl } = session.user;
     return {
-      ...session.user,
-      name: session.user.email,
-      ...(avatar ? { avatar } : {}),
+      id,
+      email,
+      role,
+      name: name || email,
+      hasName: Boolean(name),
+      ...(avatarUrl ? { avatar: avatarUrl } : {}),
     };
-  }, [session.user, avatars]);
+  }, [session.user]);
 
-  const userId = session.user?.id;
-  const setAvatar = useCallback(
-    (avatar: string | null) => {
-      if (userId) setAvatars(saveAvatar(userId, avatar));
-    },
-    [userId]
-  );
+  useEffect(() => {
+    try {
+      window.localStorage.removeItem(LEGACY_AVATAR_STORE_KEY);
+    } catch {
+      // Storage blocked: nothing was saved there either.
+    }
+  }, []);
 
   // Page load: optimistic first paint from the routing-hint cookies, then the
   // httpOnly refresh cookie confirms (or ends) the session. Only a "no" from
@@ -309,7 +315,6 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
       branchId,
       branches: session.branches,
       needsOnboarding: session.needsOnboarding,
-      setAvatar,
       switchBranch,
       logout,
     }),
@@ -319,7 +324,6 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
       branchId,
       session.branches,
       session.needsOnboarding,
-      setAvatar,
       switchBranch,
       logout,
     ]

@@ -40,7 +40,14 @@ export function normalizeEmail(email: string): string {
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+/** Same limits as the backend (and as Perfil, lib/profile/profile.ts). */
+export const USER_NAME_MAX = 100;
+export const USER_PHONE_MAX = 50;
+
 export type UserFormValues = {
+  /** "Nombre y apellido"; empty clears it and the app shows the email (doc 05). */
+  name: string;
+  phone: string;
   email: string;
   /** Empty on edit means "keep the current one". Never trimmed: it is sent as typed, like the login does. */
   password: string;
@@ -51,10 +58,12 @@ export type UserFormValues = {
 };
 
 export type UserFormErrors = Partial<
-  Record<"email" | "password" | "role" | "branchIds", string>
+  Record<"name" | "phone" | "email" | "password" | "role" | "branchIds", string>
 >;
 
 export const EMPTY_USER_FORM: UserFormValues = {
+  name: "",
+  phone: "",
   email: "",
   password: "",
   role: "",
@@ -67,6 +76,8 @@ export const EMPTY_USER_FORM: UserFormValues = {
 export function userToFormValues(user: User): UserFormValues {
   const branchIds = user.branches.map((branch) => branch.id);
   return {
+    name: user.name ?? "",
+    phone: user.phone ?? "",
     email: user.email,
     password: "",
     role: user.role,
@@ -103,6 +114,13 @@ export function validateUserForm(
 ): UserFormErrors {
   const errors: UserFormErrors = {};
 
+  if (values.name.trim().length > USER_NAME_MAX) {
+    errors.name = `Hasta ${USER_NAME_MAX} caracteres.`;
+  }
+  if (values.phone.trim().length > USER_PHONE_MAX) {
+    errors.phone = `Hasta ${USER_PHONE_MAX} caracteres.`;
+  }
+
   const email = normalizeEmail(values.email);
   if (!email) errors.email = "Ingresá el email.";
   else if (!EMAIL_PATTERN.test(email)) errors.email = "El email no es válido.";
@@ -131,6 +149,9 @@ export function hasErrors(errors: UserFormErrors): boolean {
 /** Call only after validateUserForm returned no errors. */
 export function toCreateUserRequest(values: UserFormValues): CreateUserRequest {
   return {
+    // Trimmed; empty goes as null, which clears it.
+    name: values.name.trim() || null,
+    phone: values.phone.trim() || null,
     email: normalizeEmail(values.email),
     password: values.password,
     role: values.role as UserRole,

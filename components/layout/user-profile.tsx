@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation"
 import { useState } from "react"
 import { LogOut, User } from "lucide-react"
 
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
+import { UserAvatar } from "@/components/common/user-avatar"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -25,10 +25,20 @@ import {
 } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { useUser } from "@/components/providers/user-provider"
-import { resolveUserAvatar } from "@/lib/avatar-utils"
+import { useActiveBranch } from "@/components/common/branch-color"
+import { ROLE_LABELS } from "@/lib/users/user-form"
+import { cn } from "@/lib/utils"
+
+// The open menu follows the branch selector's style: a small caption, rows
+// with their icon in a round disc, and the active branch's color (app/
+// globals.css, --branch) instead of the neutral gray. "Cerrar sesión" stays
+// red: it's a way out, not part of the branch's identity.
+const MENU_ROW = "gap-3 rounded-lg px-2 py-2 font-medium"
+const ICON_DISC = "flex h-7 w-7 shrink-0 items-center justify-center rounded-full"
 
 export function UserProfile() {
   const { currentUser, logout } = useUser()
+  const hasBranchColor = Boolean(useActiveBranch().color)
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false)
   const router = useRouter()
 
@@ -40,63 +50,85 @@ export function UserProfile() {
 
   if (!currentUser) return null
 
+  const roleLabel = ROLE_LABELS[currentUser.role] ?? currentUser.role
+  // The photo, or the initials of the real name (the email while there's none).
+  const avatar = {
+    name: currentUser.hasName ? currentUser.name : null,
+    email: currentUser.email,
+    src: currentUser.avatar,
+  }
+
   return (
     <>
       {/* Not modal: "Cerrar sesión" opens a dialog, and two modal layers at
           once can leave the page without pointer events when it closes. */}
       <DropdownMenu modal={false}>
         <DropdownMenuTrigger asChild>
-          <SidebarMenuButton className="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:!p-0">
-            <Avatar className="h-8 w-8 rounded-lg">
-              <AvatarImage src={resolveUserAvatar(currentUser)} alt={currentUser?.name} />
-              <AvatarFallback className="rounded-lg">
-                {currentUser?.name?.substring(0, 2).toUpperCase()}
-              </AvatarFallback>
-            </Avatar>
+          <SidebarMenuButton
+            className={cn(
+              "group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:!p-0",
+              hasBranchColor
+                ? "hover:bg-branch/10 hover:text-sidebar-foreground active:bg-branch/15 active:text-sidebar-foreground data-[state=open]:bg-branch/10 data-[state=open]:text-sidebar-foreground data-[state=open]:hover:bg-branch/10 data-[state=open]:hover:text-sidebar-foreground"
+                : "data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
+            )}
+          >
+            <UserAvatar {...avatar} className="h-8 w-8" fallbackClassName="text-xs" />
             <div className="grid flex-1 text-left text-sm leading-tight group-data-[collapsible=icon]:hidden">
-              <span className="truncate font-semibold">{currentUser?.name}</span>
-              <span className="truncate text-xs text-muted-foreground capitalize">
-                {currentUser?.role}
-              </span>
+              <span className="truncate font-semibold">{currentUser.name}</span>
+              <span className="truncate text-xs text-muted-foreground">{roleLabel}</span>
             </div>
           </SidebarMenuButton>
         </DropdownMenuTrigger>
         <DropdownMenuContent
-          className="w-[--radix-dropdown-menu-trigger-width] min-w-56 rounded-lg"
+          className="w-[--radix-dropdown-menu-trigger-width] min-w-60 rounded-xl p-1.5 shadow-lg"
           side="bottom"
           align="end"
-          sideOffset={4}
+          sideOffset={6}
         >
-          <DropdownMenuLabel className="p-0 font-normal">
-            <div className="flex items-center gap-2 px-1 py-1.5 text-left text-sm">
-              <Avatar className="h-8 w-8 rounded-lg">
-                <AvatarImage src={resolveUserAvatar(currentUser)} alt={currentUser?.name} />
-                <AvatarFallback className="rounded-lg">
-                  {currentUser?.name?.substring(0, 2).toUpperCase()}
-                </AvatarFallback>
-              </Avatar>
-              <div className="grid flex-1 text-left text-sm leading-tight">
-                <span className="truncate font-semibold">{currentUser?.name}</span>
-                <span className="truncate text-xs text-muted-foreground capitalize">
-                  {currentUser?.role}
-                </span>
-              </div>
-            </div>
+          <DropdownMenuLabel className="px-2 pb-1.5 pt-1 text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+            Cuenta
           </DropdownMenuLabel>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem asChild>
+          <div
+            className={cn(
+              "mb-1 flex items-center gap-3 rounded-lg px-2 py-2",
+              hasBranchColor ? "bg-branch/10" : "bg-muted/60"
+            )}
+          >
+            <UserAvatar {...avatar} className="h-9 w-9" fallbackClassName="text-xs" />
+            <div className="grid min-w-0 flex-1 text-left leading-tight">
+              <span className="truncate text-sm font-semibold">{currentUser.name}</span>
+              <span className="truncate text-xs text-muted-foreground">{roleLabel}</span>
+            </div>
+          </div>
+          <DropdownMenuItem
+            asChild
+            className={cn(MENU_ROW, hasBranchColor && "focus:bg-branch/10 focus:text-foreground")}
+          >
             <Link href="/profile">
-              <User className="mr-2 h-4 w-4" />
-              Perfil
+              <span
+                aria-hidden
+                className={cn(
+                  ICON_DISC,
+                  hasBranchColor ? "bg-branch/15 text-branch" : "bg-muted text-muted-foreground"
+                )}
+              >
+                <User />
+              </span>
+              Ver perfil
             </Link>
           </DropdownMenuItem>
-          <DropdownMenuSeparator />
+          <DropdownMenuSeparator className="my-1" />
           <DropdownMenuItem
             onClick={() => setShowLogoutConfirm(true)}
-            className="text-red-600 focus:text-red-700"
+            className={cn(
+              MENU_ROW,
+              "text-red-600 focus:bg-red-500/10 focus:text-red-700 dark:text-red-400 dark:focus:text-red-300"
+            )}
           >
-            <LogOut className="mr-2 h-4 w-4" />
-            Cerrar sesion
+            <span aria-hidden className={cn(ICON_DISC, "bg-red-500/10")}>
+              <LogOut />
+            </span>
+            Cerrar sesión
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
@@ -104,9 +136,9 @@ export function UserProfile() {
       <Dialog open={showLogoutConfirm} onOpenChange={setShowLogoutConfirm}>
         <DialogContent className="sm:max-w-[425px]">
           <DialogHeader>
-            <DialogTitle>Cerrar sesion?</DialogTitle>
+            <DialogTitle>¿Cerrar sesión?</DialogTitle>
             <DialogDescription>
-              Estas a punto de salir del sistema. Deseas continuar?
+              Estás a punto de salir del sistema. ¿Deseás continuar?
             </DialogDescription>
           </DialogHeader>
           <DialogFooter className="gap-2 sm:gap-0">
@@ -114,7 +146,7 @@ export function UserProfile() {
               Cancelar
             </Button>
             <Button variant="destructive" onClick={handleLogout}>
-              Cerrar sesion
+              Cerrar sesión
             </Button>
           </DialogFooter>
         </DialogContent>

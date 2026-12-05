@@ -57,6 +57,7 @@ import {
   POS_MIN_SEARCH_LENGTH,
 } from "@/hooks/usePosProductSearch";
 import { useDebouncedValue } from "@/components/products/hooks/useDebouncedValue";
+import { BranchColorDot, useActiveBranch } from "@/components/common/branch-color";
 import { backendApi, type ResolvedBarcodeProduct } from "@/lib/backend-api";
 import { getUserFacingErrorMessage } from "@/lib/user-feedback";
 import { emitProductsSync } from "@/lib/products-live-sync";
@@ -956,6 +957,7 @@ const PosCatalogCard = memo(function PosCatalogCard({
   onCommitManualQuantity,
   onRemoveFromCart,
 }: PosCatalogCardProps) {
+  const activeBranchColor = useActiveBranch().color;
   const [searchQuery, setSearchQuery] = useState("");
   const [scanQuery, setScanQuery] = useState("");
   const [isSearchDropdownOpen, setIsSearchDropdownOpen] = useState(false);
@@ -1228,7 +1230,8 @@ const PosCatalogCard = memo(function PosCatalogCard({
               ) : null}
             </div>
           </div>
-          <p className="text-xs text-muted-foreground">
+          <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+            <BranchColorDot color={activeBranchColor} />
             Sucursal activa:{" "}
             <span className="font-semibold text-foreground">{branchName}</span>
           </p>

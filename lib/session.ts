@@ -13,6 +13,7 @@
 
 import type { AuthUser, SessionBranch, SessionInfo, UserRole } from "@/lib/api-types";
 import { clearActiveBranch, reconcileActiveBranch } from "@/lib/active-branch";
+import { normalizeBranchColor } from "@/lib/branch-color";
 import {
   clearSessionCookies,
   readClientCookie,
@@ -103,7 +104,7 @@ export function normalizeSessionBranches(input: unknown): SessionBranch[] {
   if (!Array.isArray(input)) return [];
 
   return input
-    .map((raw, index) => {
+    .map((raw, index): SessionBranch | null => {
       if (typeof raw === "string") {
         const id = normalizeBranchIdValue(raw);
         if (!id) return null;
@@ -116,6 +117,7 @@ export function normalizeSessionBranches(input: unknown): SessionBranch[] {
         id?: unknown;
         branchId?: unknown;
         name?: unknown;
+        color?: unknown;
         isDefault?: unknown;
       };
       const id =
@@ -131,15 +133,28 @@ export function normalizeSessionBranches(input: unknown): SessionBranch[] {
           typeof value.name === "string" && value.name.trim()
             ? value.name
             : `Sucursal ${index + 1}`,
+        color: normalizeBranchColor(value.color),
         isDefault: Boolean(value.isDefault),
       } satisfies SessionBranch;
     })
     .filter((branch): branch is SessionBranch => Boolean(branch));
 }
 
+function textOrNull(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim();
+  return trimmed ? trimmed : null;
+}
+
 function normalizeUser(input: unknown): AuthUser | null {
   if (!input || typeof input !== "object") return null;
-  const value = input as { id?: unknown; email?: unknown; role?: unknown };
+  const value = input as {
+    id?: unknown;
+    email?: unknown;
+    role?: unknown;
+    name?: unknown;
+    avatarUrl?: unknown;
+  };
   if (typeof value.id !== "string" || !value.id.trim()) return null;
   if (typeof value.role !== "string" || !value.role.trim()) return null;
 
@@ -147,7 +162,18 @@ function normalizeUser(input: unknown): AuthUser | null {
     id: value.id,
     email: typeof value.email === "string" ? value.email : "",
     role: value.role as UserRole,
+    name: textOrNull(value.name),
+    avatarUrl: textOrNull(value.avatarUrl),
   };
+}
+
+/**
+ * What the `user` routing-hint cookie keeps: who, and with which role, for
+ * middleware.ts. Never the name or the photo's signed URL (doc 05): a cookie
+ * travels with every request and can outlive the session.
+ */
+export function toUserHint(user: AuthUser): Pick<AuthUser, "id" | "email" | "role"> {
+  return { id: user.id, email: user.email, role: user.role };
 }
 
 /**
@@ -202,7 +228,7 @@ export function applySession(
   // extending their expiry on every page load, even for a dead session.
   if (source !== "hint") {
     if (incomingUser) {
-      setPersistentSessionCookie("user", JSON.stringify(incomingUser));
+      setPersistentSessionCookie("user", JSON.stringify(toUserHint(incomingUser)));
     }
     if (hasBranches) {
       setPersistentSessionCookie("branches", JSON.stringify(branches));
@@ -214,6 +240,20 @@ export function applySession(
 
   setSnapshot({ accessToken, user, branches, needsOnboarding });
   return "applied";
+}
+
+/**
+ * After saving your own name or photo in Perfil: shows the change at once in
+ * this tab (sidebar, profile menu) instead of on the next refresh, which
+ * brings the same values from the backend. Only the signed-in user's display
+ * fields; the identity, token and branches stay as they are.
+ */
+export function updateSessionUser(patch: { name?: string | null; avatarUrl?: string | null }) {
+  if (!snapshot.user) return;
+  const user: AuthUser = { ...snapshot.user };
+  if (patch.name !== undefined) user.name = textOrNull(patch.name);
+  if (patch.avatarUrl !== undefined) user.avatarUrl = textOrNull(patch.avatarUrl);
+  setSnapshot({ ...snapshot, user });
 }
 
 /** Logout, idle timeout, a definitive 401 or a logout from another tab. */

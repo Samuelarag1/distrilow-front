@@ -10,7 +10,9 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { BranchColorDot } from "@/components/common/branch-color";
 import type { Branch } from "@/lib/api-types";
+import { BRANCH_COLOR_LABELS, normalizeBranchColor } from "@/lib/branch-color";
 import { BRANCH_TYPE_LABELS } from "@/lib/branches/branch-form";
 
 /** A branch in the Sucursales list; the actions menu only for whoever manages. */
@@ -25,6 +27,8 @@ export function BranchCard({
   onEdit: () => void;
   onDelete: () => void;
 }) {
+  const color = normalizeBranchColor(branch.color);
+
   return (
     <Card className="overflow-hidden group hover:shadow-lg transition-all duration-300 border-t-4 border-t-primary/20 hover:border-t-primary">
       <CardHeader className="flex flex-row items-start justify-between gap-2 space-y-0 pb-2">
@@ -43,6 +47,12 @@ export function BranchCard({
               <Badge variant="secondary" className="text-[10px]">
                 {BRANCH_TYPE_LABELS[branch.branchType] ?? branch.branchType}
               </Badge>
+              {color && (
+                <Badge variant="outline" className="gap-1.5 text-[10px]">
+                  <BranchColorDot color={color} />
+                  {BRANCH_COLOR_LABELS[color]}
+                </Badge>
+              )}
               {!branch.isActive && (
                 <Badge variant="outline" className="text-[10px] text-muted-foreground">
                   Inactiva

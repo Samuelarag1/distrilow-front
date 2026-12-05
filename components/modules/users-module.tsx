@@ -55,7 +55,7 @@ export function UsersModule() {
     const query = searchQuery.trim().toLowerCase();
     if (!query) return users;
     return users.filter((user) =>
-      `${user.email} ${ROLE_LABELS[user.role] ?? user.role}`
+      `${user.name ?? ""} ${user.email} ${user.phone ?? ""} ${ROLE_LABELS[user.role] ?? user.role}`
         .toLowerCase()
         .includes(query)
     );

@@ -40,6 +40,12 @@
     --brand-pink: 334 58% 57%;
     --brand-cyan: 185 66% 63%;
     --brand-ink: 232 22% 24%;
+    /* Branch colors, from the logo (lib/branch-color.ts). Only the app's
+       frame uses them: never buttons, amounts or status colors. */
+    --branch-pink: 338 80% 56%;
+    --branch-teal: 173 53% 36%;
+    --branch-blue: 214 67% 34%;
+    --branch-violet: 275 54% 57%;
 
     --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
     --shadow: 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1);
@@ -96,6 +102,27 @@
     --brand-pink: 334 52% 60%;
     --brand-cyan: 186 68% 65%;
     --brand-ink: 233 27% 14%;
+    --branch-pink: 338 100% 66%;
+    --branch-teal: 172 50% 54%;
+    --branch-blue: 216 74% 63%;
+    --branch-violet: 273 79% 76%;
+  }
+
+  /* The active branch's color, set by BranchFrameSync on <html>. Without the
+     attribute --branch is undefined, and every use is behind a check for a
+     chosen color, so a branch without one looks exactly as before. Cards and
+     the page background stay neutral (tinted cards were tried and dropped). */
+  html[data-branch-color="PINK"] {
+    --branch: var(--branch-pink);
+  }
+  html[data-branch-color="TEAL"] {
+    --branch: var(--branch-teal);
+  }
+  html[data-branch-color="BLUE"] {
+    --branch: var(--branch-blue);
+  }
+  html[data-branch-color="VIOLET"] {
+    --branch: var(--branch-violet);
   }
 }
 

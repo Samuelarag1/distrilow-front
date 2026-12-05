@@ -1,3 +1,5 @@
+import type { BranchColor } from "@/lib/branch-color";
+
 // The backend's roles (users_role_enum). "staff" exists in the database but has
 // no permission on any route, so the users screen doesn't offer it (doc 03, D19).
 export type UserRole = "admin" | "cashier" | "seller" | "staff";
@@ -55,6 +57,8 @@ export type PaymentMethod =
 export interface SessionBranch {
   id: string;
   name: string;
+  /** Null when the admin hasn't chosen one (lib/branch-color.ts). */
+  color?: BranchColor | null;
   isDefault?: boolean;
 }
 
@@ -68,6 +72,35 @@ export interface AuthUser {
   id: string;
   email: string;
   role: UserRole;
+  /** Null until the user (or an admin) sets it; the app shows the email then. */
+  name?: string | null;
+  /** A signed URL of the private photos bucket, or null (doc 05). */
+  avatarUrl?: string | null;
+}
+
+/** The signed-in user's own profile: GET /users/me (doc 05). */
+export interface MyProfile {
+  id: string;
+  email: string;
+  role: UserRole;
+  name: string | null;
+  phone: string | null;
+  avatarUrl: string | null;
+  /** ISO date; empty when the backend didn't send it. */
+  createdAt: string;
+  branches: SessionBranch[];
+}
+
+/** PATCH /users/me: only your own name and phone; empty clears them. */
+export interface UpdateMyProfileRequest {
+  name?: string | null;
+  phone?: string | null;
+}
+
+/** POST /users/me/password. A wrong current password answers 400, never 401. */
+export interface ChangeMyPasswordRequest {
+  currentPassword: string;
+  newPassword: string;
 }
 
 // The refresh token never comes in a response body: it lives only in an
@@ -111,6 +144,9 @@ export interface User {
   email: string;
   role: UserRole;
   isActive: boolean;
+  name?: string | null;
+  phone?: string | null;
+  avatarUrl?: string | null;
   branches: Array<{ id: string; name: string }>;
   defaultBranchId: string | null;
   createdAt?: string;
@@ -122,6 +158,9 @@ export interface CreateUserRequest {
   email: string;
   password: string;
   role: UserRole;
+  /** Null clears it. */
+  name?: string | null;
+  phone?: string | null;
   isActive?: boolean;
   branchIds: string[];
   defaultBranchId?: string;
@@ -136,6 +175,7 @@ export interface Branch {
   address: string;
   name: string;
   branchType: BranchType;
+  color?: BranchColor | null;
   isActive: boolean;
   phone?: string | null;
   email?: string | null;
@@ -153,6 +193,8 @@ export interface CreateBranchRequest {
   name: string;
   address: string;
   branchType: BranchType;
+  /** Null clears it (neutral look). */
+  color: BranchColor | null;
   phone: string | null;
   email: string | null;
 }

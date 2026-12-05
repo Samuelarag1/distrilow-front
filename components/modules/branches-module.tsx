@@ -60,9 +60,14 @@ export function BranchesModule() {
             list.map((b) => (b.id === updated.id ? updated : b)).sort(byName),
           { revalidate: false }
         );
+        // The frame's color comes from the session, which picks it up on the
+        // next page load or session refresh, not from this list.
+        const colorChanged = (editingBranch.color ?? null) !== payload.color;
         toast({
           title: "Sucursal actualizada",
-          description: "Los cambios se guardaron.",
+          description: colorChanged
+            ? "Los cambios se guardaron. El color nuevo se ve al recargar la página."
+            : "Los cambios se guardaron.",
         });
       } else {
         const created = await backendApi.branches.create(payload);

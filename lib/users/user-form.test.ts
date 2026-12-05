@@ -20,6 +20,8 @@ const cashier: User = {
   email: "cajero@negocio.com",
   role: "cashier",
   isActive: true,
+  name: "Ana Gómez",
+  phone: null,
   branches: [
     { id: A, name: "Alberdi" },
     { id: B, name: "Belgrano" },
@@ -29,6 +31,8 @@ const cashier: User = {
 
 function form(overrides: Partial<UserFormValues> = {}): UserFormValues {
   return {
+    name: "",
+    phone: "",
     email: "nuevo@negocio.com",
     password: "clave1234",
     role: "seller",
@@ -40,8 +44,10 @@ function form(overrides: Partial<UserFormValues> = {}): UserFormValues {
 }
 
 describe("abrir la edición carga lo que el usuario tiene hoy (GES-02)", () => {
-  it("email, rol, estado, sucursales y sucursal por defecto; la contraseña vacía", () => {
+  it("nombre, teléfono, email, rol, estado, sucursales y por defecto; la contraseña vacía", () => {
     expect(userToFormValues(cashier)).toEqual({
+      name: "Ana Gómez",
+      phone: "",
       email: "cajero@negocio.com",
       password: "",
       role: "cashier",
@@ -53,6 +59,8 @@ describe("abrir la edición carga lo que el usuario tiene hoy (GES-02)", () => {
 
   it("guardar sin tocar nada reenvía exactamente sus sucursales, sin contraseña", () => {
     expect(toUpdateUserRequest(userToFormValues(cashier))).toEqual({
+      name: "Ana Gómez",
+      phone: null,
       email: "cajero@negocio.com",
       role: "cashier",
       isActive: true,
@@ -119,6 +127,21 @@ describe("lo que se envía", () => {
     expect(
       toCreateUserRequest(form({ email: "  Juan@Negocio.COM ", password: " clave1234" })),
     ).toMatchObject({ email: "juan@negocio.com", password: " clave1234" });
+  });
+
+  it("nombre y teléfono van recortados; vacíos van como null para borrarlos (doc 05)", () => {
+    expect(toCreateUserRequest(form({ name: "  Bruno Díaz ", phone: "  " }))).toMatchObject({
+      name: "Bruno Díaz",
+      phone: null,
+    });
+  });
+
+  it("un nombre o teléfono demasiado largo da error en su campo", () => {
+    const errors = validateUserForm(
+      form({ name: "x".repeat(101), phone: "1".repeat(51) }),
+      "create",
+    );
+    expect(Object.keys(errors).sort()).toEqual(["name", "phone"]);
   });
 
   it("en la edición, la contraseña solo va si se escribió una", () => {
