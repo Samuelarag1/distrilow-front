@@ -14,3 +14,27 @@ describe("mensajes del login", () => {
     );
   });
 });
+
+describe("mensajes al guardar un producto (revisión 2026-12-04)", () => {
+  const fallback = "No pudimos guardar el producto.";
+
+  it("el aviso del PLU ocupado llega tal cual: dice qué producto lo tiene", () => {
+    const message =
+      'El PLU 00123 ya lo tiene "Producto de prueba", que está inactivo. Buscalo con el filtro "Inactivos" y reactivalo en vez de crearlo de nuevo.';
+    expect(getUserFacingErrorMessage(new Error(message), fallback)).toBe(message);
+  });
+
+  it('"Validation failed" no se muestra en inglés', () => {
+    expect(
+      getUserFacingErrorMessage(new Error("Validation failed"), fallback)
+    ).toBe(fallback);
+  });
+
+  it('"Duplicate record" (backend anterior) se explica en castellano', () => {
+    expect(
+      getUserFacingErrorMessage(new Error("Duplicate record"), fallback)
+    ).toBe(
+      "Ya existe un registro con esos datos. Revisá la información y volvé a intentar."
+    );
+  });
+});

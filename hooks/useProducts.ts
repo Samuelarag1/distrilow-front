@@ -5,6 +5,7 @@ import { backendApi } from "@/lib/backend-api";
 import { getApiSession } from "@/lib/api-client";
 import { subscribeProductsSync } from "@/lib/products-live-sync";
 import type { NormalizedProductsPage } from "@/lib/backend-api";
+import type { ProductStatusFilter, ProductsQuery } from "@/lib/api-types";
 
 export type UseProductsArgs = {
   skip?: number;
@@ -12,10 +13,21 @@ export type UseProductsArgs = {
   search?: string;
   categoryId?: string | null;
   branchId?: string | null;
-  sortBy?: "createdAt" | "name" | "sku" | "price";
+  /** Sin valor: solo los activos. */
+  status?: ProductStatusFilter;
+  sortBy?: ProductsQuery["sortBy"];
   sortOrder?: "asc" | "desc";
   resolveStockFromStocksEndpoint?: boolean;
 };
+
+const PRODUCT_SORT_KEYS = new Set<ProductsQuery["sortBy"]>([
+  "createdAt",
+  "name",
+  "sku",
+  "price",
+  "cost",
+  "margin",
+]);
 
 export function useProducts(args: UseProductsArgs = {}) {
   const lastSyncAtRef = useRef(0);
@@ -26,6 +38,7 @@ export function useProducts(args: UseProductsArgs = {}) {
   const normalizedSearch = (args.search ?? "").trim();
   const resolveStockFromStocksEndpoint =
     args.resolveStockFromStocksEndpoint ?? true;
+  const status = args.status ?? "active";
   const key = effectiveBranchId
     ? ([
         "products",
@@ -37,16 +50,13 @@ export function useProducts(args: UseProductsArgs = {}) {
         args.sortBy ?? "",
         args.sortOrder ?? "asc",
         resolveStockFromStocksEndpoint ? "with-stock-fallback" : "products-only",
+        status,
       ] as const)
     : null;
 
-  const normalizedSortBy =
-    args.sortBy === "createdAt" ||
-    args.sortBy === "name" ||
-    args.sortBy === "sku" ||
-    args.sortBy === "price"
-      ? args.sortBy
-      : undefined;
+  const normalizedSortBy = PRODUCT_SORT_KEYS.has(args.sortBy)
+    ? args.sortBy
+    : undefined;
 
   const { data, error, isLoading, mutate } = useSWR<NormalizedProductsPage>(
     key,
@@ -62,6 +72,8 @@ export function useProducts(args: UseProductsArgs = {}) {
         q: normalizedSearch || undefined,
         search: normalizedSearch || undefined,
         categoryId: args.categoryId ?? undefined,
+        // "active" es lo que el backend hace sin el parámetro.
+        status: status === "active" ? undefined : status,
         sortBy: normalizedSortBy,
         sortOrder: args.sortOrder,
       };

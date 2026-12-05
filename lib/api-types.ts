@@ -285,7 +285,11 @@ export interface UpdateProductReviewFlagsRequest {
   costReviewPending?: boolean;
 }
 
-export type UpdateProductRequest = Partial<CreateProductRequest>;
+// Las marcas de revisión viajan en el PATCH solo cuando se quieren conservar
+// tal cual (edición en la tabla): sin ellas, el backend las prende al cambiar
+// un precio o un costo.
+export type UpdateProductRequest = Partial<CreateProductRequest> &
+  UpdateProductReviewFlagsRequest;
 
 export type ProductsListResponse =
   | {
@@ -305,9 +309,17 @@ export interface ProductsQuery {
   q?: string;
   search?: string;
   categoryId?: string;
-  sortBy?: "createdAt" | "name" | "sku" | "price";
+  /** Sin valor, el backend trae solo los activos. */
+  status?: ProductStatusFilter;
+  /** "cost" y "margin" solo los respeta el backend para el admin. */
+  sortBy?: "createdAt" | "name" | "sku" | "price" | "cost" | "margin";
   sortOrder?: "asc" | "desc";
 }
+
+export type ProductStatusFilter = "active" | "inactive" | "all";
+
+/** "Eliminar" borra un producto sin historia y desactiva uno que ya se usó. */
+export type ProductRemoveOutcome = "deleted" | "deactivated";
 
 export interface UploadImageResponse {
   imageUrl: string;

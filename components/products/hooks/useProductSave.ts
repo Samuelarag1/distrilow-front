@@ -5,7 +5,7 @@ import { useToast } from "@/hooks/use-toast";
 import { backendApi } from "@/lib/backend-api";
 import { getUserFacingErrorMessage } from "@/lib/user-feedback";
 import { normalizeProductPayload } from "../utils/normalizePayload";
-import { mapProductStockLinkingBackendError } from "./useProductStockLinking";
+import { matchProductStockLinkingError } from "./useProductStockLinking";
 
 export type ProductSaveInput = Partial<Product> & {
   imageFile?: File | null;
@@ -73,20 +73,51 @@ export function useProductSave(opts: {
           throw new Error("No se pudo resolver el producto para subir la imagen.");
         }
 
-        if (
-          reviewFlags.priceReviewPending !== undefined ||
-          reviewFlags.costReviewPending !== undefined
-        ) {
-          await backendApi.products.updateReviewFlags(productId, reviewFlags);
+        // El producto ya está guardado. Si falla un paso de acá en adelante
+        // no se puede decir "no pudimos guardar": al reintentar, un alta
+        // chocaría con su propio PLU.
+        const followUpFailures: string[] = [];
+
+        // Un alta nace sin revisiones pendientes: solo hace falta pedirlas si
+        // se marcaron en el formulario.
+        const needsReviewFlags = opts.editingProduct
+          ? reviewFlags.priceReviewPending !== undefined ||
+            reviewFlags.costReviewPending !== undefined
+          : Boolean(
+              reviewFlags.priceReviewPending || reviewFlags.costReviewPending
+            );
+        if (needsReviewFlags) {
+          try {
+            await backendApi.products.updateReviewFlags(productId, reviewFlags);
+          } catch {
+            followUpFailures.push("la marca de revisión");
+          }
         }
 
         if (imageFile) {
-          const uploadFormData = new FormData();
-          uploadFormData.append("file", imageFile);
-          await backendApi.products.uploadImageByProductId(productId, uploadFormData);
+          try {
+            const uploadFormData = new FormData();
+            uploadFormData.append("file", imageFile);
+            await backendApi.products.uploadImageByProductId(
+              productId,
+              uploadFormData
+            );
+          } catch {
+            followUpFailures.push("la imagen");
+          }
         }
 
-        if (opts.editingProduct) {
+        if (followUpFailures.length > 0) {
+          toast({
+            variant: "destructive",
+            title: opts.editingProduct
+              ? "Producto guardado, con un problema"
+              : "Producto creado, con un problema",
+            description: `No pudimos guardar ${followUpFailures.join(
+              " ni "
+            )}. Abrí el producto con "Editar" y volvé a intentarlo.`,
+          });
+        } else if (opts.editingProduct) {
           toast({
             title: "Producto actualizado",
             description: imageFile
@@ -106,14 +137,14 @@ export function useProductSave(opts: {
         opts.onCloseDialog();
         opts.onClearEditing();
       } catch (err: any) {
-        const mappedMessage = mapProductStockLinkingBackendError(err);
+        // Antes se mostraba siempre el texto crudo del backend, en inglés
+        // ("Duplicate record", "Validation failed").
         const message =
-          typeof mappedMessage === "string" && mappedMessage.trim().length > 0
-            ? mappedMessage
-            : getUserFacingErrorMessage(
-                err,
-                "No pudimos guardar el producto. Revisa los datos e intenta nuevamente."
-              );
+          matchProductStockLinkingError(err) ??
+          getUserFacingErrorMessage(
+            err,
+            "No pudimos guardar el producto. Revisa los datos e intenta nuevamente."
+          );
 
         toast({
           variant: "destructive",

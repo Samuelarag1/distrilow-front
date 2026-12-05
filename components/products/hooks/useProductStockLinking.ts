@@ -25,14 +25,24 @@ export type StockBaseOption = {
   pluCode?: string | null;
 };
 
-export function mapProductStockLinkingBackendError(error: unknown) {
-  const normalize = (value: unknown) => String(value ?? "").toLowerCase();
-  const details =
+function readStockLinkingErrorDetails(error: unknown) {
+  return (
     (error as any)?.response?.data?.details ??
     (error as any)?.details ??
     (error as any)?.response?.data?.message ??
     (error as any)?.message ??
-    "No se pudo actualizar la configuracion de stock.";
+    "No se pudo actualizar la configuracion de stock."
+  );
+}
+
+/**
+ * El mensaje en castellano de un error de stock compartido, o null si el
+ * error es de otra cosa (así quien llama usa su traductor general en vez de
+ * mostrar el texto crudo del backend).
+ */
+export function matchProductStockLinkingError(error: unknown): string | null {
+  const normalize = (value: unknown) => String(value ?? "").toLowerCase();
+  const details = readStockLinkingErrorDetails(error);
   const text = normalize(Array.isArray(details) ? details.join(" | ") : details);
 
   if (
@@ -52,8 +62,12 @@ export function mapProductStockLinkingBackendError(error: unknown) {
   ) {
     return "El producto base de stock no existe.";
   }
+  if (text.includes("cannot depend on itself")) {
+    return "Un producto no puede descontar stock de si mismo.";
+  }
   if (
     (text.includes("base") && text.includes("inactive")) ||
+    (text.includes("base") && text.includes("must be active")) ||
     text.includes("base inactivo")
   ) {
     return "El producto base esta inactivo y no puede usarse.";
@@ -71,6 +85,7 @@ export function mapProductStockLinkingBackendError(error: unknown) {
     text.includes("base") &&
     (text.includes("depends on another") ||
       text.includes("already depends") ||
+      text.includes("cannot consume another") ||
       text.includes("ya depende de otro"))
   ) {
     return "El producto base seleccionado ya depende de otro stock base.";
@@ -82,6 +97,13 @@ export function mapProductStockLinkingBackendError(error: unknown) {
     return "La unidad base de stock es incompatible con el producto base.";
   }
 
+  return null;
+}
+
+export function mapProductStockLinkingBackendError(error: unknown) {
+  const matched = matchProductStockLinkingError(error);
+  if (matched) return matched;
+  const details = readStockLinkingErrorDetails(error);
   return Array.isArray(details) ? details.join(" ") : String(details);
 }
 

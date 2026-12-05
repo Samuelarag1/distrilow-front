@@ -23,8 +23,10 @@ export function DeleteProductDialog(props: {
             ¿Está seguro de eliminar este producto?
           </AlertDialogTitle>
           <AlertDialogDescription>
-            Esta acción no se puede deshacer. El producto se eliminará
-            permanentemente de su catálogo.
+            Si el producto ya tiene ventas, movimientos o stock, no se borra:
+            se desactiva, deja de aparecer en la caja y lo podés reactivar
+            desde el filtro &quot;Inactivos&quot;. Si nunca se usó, se borra
+            para siempre.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>

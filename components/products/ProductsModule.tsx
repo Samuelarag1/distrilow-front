@@ -11,6 +11,11 @@ import { useProductActions } from "@/components/providers/product-provider";
 import { useBranch } from "@/components/providers/business-provider";
 import { useDebouncedValue } from "./hooks/useDebouncedValue";
 import { useProductSave } from "./hooks/useProductSave";
+import { matchProductStockLinkingError } from "./hooks/useProductStockLinking";
+import { usePriceEditMode } from "./hooks/usePriceEditMode";
+import { PriceEditInput } from "./components/PriceEditInput";
+import { PriceEditBar } from "./components/PriceEditBar";
+import type { InlinePriceField } from "@/lib/inline-price-edit";
 import { DeleteProductDialog } from "./components/DeleteProductDialog";
 import { swrFetcher } from "@/lib/swr-fetcher";
 import { backendApi } from "@/lib/backend-api";
@@ -19,8 +24,12 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import type { ProductPriceCostHistoryRow } from "@/lib/api-types";
-import { Loader2, Printer } from "lucide-react";
+import type {
+  ProductPriceCostHistoryRow,
+  ProductStatusFilter,
+  ProductsQuery,
+} from "@/lib/api-types";
+import { Loader2, Pencil, Printer } from "lucide-react";
 
 type Category = {
   id: string;
@@ -28,10 +37,25 @@ type Category = {
   isActive?: boolean;
 };
 
-type SortKey = "name" | "cost" | "retail" | "wholesale" | "margin";
+type SortKey = "name" | "cost" | "margin";
 type SortOrder = "asc" | "desc";
 
+// El orden lo hace el backend sobre todos los productos; antes "Costo" y
+// "Margen" pedían orden por precio y reordenaban solo los 20 de la página.
+const API_SORT_BY: Record<SortKey, NonNullable<ProductsQuery["sortBy"]>> = {
+  name: "name",
+  cost: "cost",
+  margin: "margin",
+};
+
+const STATUS_OPTIONS: Array<{ value: ProductStatusFilter; label: string }> = [
+  { value: "active", label: "Activos" },
+  { value: "inactive", label: "Inactivos" },
+  { value: "all", label: "Activos e inactivos" },
+];
+
 const PAGE_SIZE = 20;
+const HISTORY_PAGE_SIZE = 20;
 const PRINT_PAGE_SIZE = 200;
 const RETAIL_MARGIN_GOOD_THRESHOLD = 30;
 const WHOLESALE_MARGIN_GOOD_THRESHOLD = 20;
@@ -158,6 +182,9 @@ export function ProductsModule() {
   const [searchQuery, setSearchQuery] = useState("");
   const debouncedSearch = useDebouncedValue(searchQuery, 350);
   const [selectedCategory, setSelectedCategory] = useState("all");
+  const [statusFilter, setStatusFilter] =
+    useState<ProductStatusFilter>("active");
+  const [reactivatingId, setReactivatingId] = useState<string | null>(null);
   const [currentPage, setCurrentPage] = useState(1);
   const [sortKey, setSortKey] = useState<SortKey>("name");
   const [sortOrder, setSortOrder] = useState<SortOrder>("asc");
@@ -188,7 +215,8 @@ export function ProductsModule() {
       search: debouncedSearch,
       categoryId: selectedCategory === "all" ? null : selectedCategory,
       branchId: activeBranchId ?? null,
-      sortBy: sortKey === "name" ? "name" : "price",
+      status: statusFilter,
+      sortBy: API_SORT_BY[sortKey],
       sortOrder,
       resolveStockFromStocksEndpoint: false,
     });
@@ -215,27 +243,6 @@ export function ProductsModule() {
     categories.forEach((category) => map.set(category.value, category.label));
     return map;
   }, [categories]);
-
-  const sortProductsForCurrentCriteria = useCallback(
-    (rows: Product[]) => {
-      const factor = sortOrder === "asc" ? 1 : -1;
-      return [...rows].sort((a, b) => {
-        if (sortKey === "name") return a.name.localeCompare(b.name) * factor;
-        if (sortKey === "cost")
-          return (Number(a.costPrice) - Number(b.costPrice)) * factor;
-        if (sortKey === "retail")
-          return (Number(a.retailPrice) - Number(b.retailPrice)) * factor;
-        if (sortKey === "wholesale")
-          return (Number(a.wholesalePrice) - Number(b.wholesalePrice)) * factor;
-        return (getRetailMarginPercent(a) - getRetailMarginPercent(b)) * factor;
-      });
-    },
-    [sortKey, sortOrder]
-  );
-
-  const sortedProducts = useMemo(() => {
-    return sortProductsForCurrentCriteria(products);
-  }, [products, sortProductsForCurrentCriteria]);
 
   const loadPending = useCallback(async () => {
     if (!activeBranchId) {
@@ -269,8 +276,8 @@ export function ProductsModule() {
       setIsLoadingHistory(true);
       const payload = await backendApi.products.priceHistory(
         {
-          // skip: (historyPage - 1) * 20,
-          // take: 20,
+          skip: (historyPage - 1) * HISTORY_PAGE_SIZE,
+          take: HISTORY_PAGE_SIZE,
         },
         activeBranchId
       );
@@ -291,7 +298,7 @@ export function ProductsModule() {
 
   useEffect(() => {
     setCurrentPage(1);
-  }, [debouncedSearch, selectedCategory, activeBranchId]);
+  }, [debouncedSearch, selectedCategory, statusFilter, activeBranchId]);
 
   useEffect(() => {
     const shouldOpenCreate = searchParams.get("create");
@@ -315,12 +322,20 @@ export function ProductsModule() {
   const handleDeleteConfirm = async () => {
     if (!productToDelete) return;
     try {
-      await removeProduct(productToDelete);
+      const outcome = await removeProduct(productToDelete);
       await mutateProducts();
-      toast({
-        title: "Producto eliminado",
-        description: "El producto ha sido eliminado correctamente.",
-      });
+      toast(
+        outcome === "deactivated"
+          ? {
+              title: "Producto desactivado",
+              description:
+                'Ya tenía ventas, movimientos o stock, así que no se borró: dejó de aparecer en la caja y lo podés reactivar desde "Inactivos".',
+            }
+          : {
+              title: "Producto eliminado",
+              description: "El producto ha sido eliminado correctamente.",
+            }
+      );
     } catch (error: any) {
       toast({
         variant: "destructive",
@@ -333,6 +348,31 @@ export function ProductsModule() {
     } finally {
       setIsDeleteDialogOpen(false);
       setProductToDelete(null);
+    }
+  };
+
+  // Reactivar no pasa por el formulario: solo cambia el estado, así no exige
+  // completar datos (por ejemplo, un costo en $0) para volver a vender.
+  const handleReactivate = async (product: Product) => {
+    setReactivatingId(product.id);
+    try {
+      await updateProduct(product.id, { isActive: true });
+      await mutateProducts();
+      toast({
+        title: "Producto reactivado",
+        description: `"${product.name}" vuelve a aparecer en la caja.`,
+      });
+    } catch (error: any) {
+      toast({
+        variant: "destructive",
+        title: "No pudimos reactivar el producto",
+        // Por ejemplo, si descuenta stock de un producto base inactivo.
+        description:
+          matchProductStockLinkingError(error) ??
+          getUserFacingErrorMessage(error, "Intenta nuevamente en unos segundos."),
+      });
+    } finally {
+      setReactivatingId(null);
     }
   };
 
@@ -380,6 +420,9 @@ export function ProductsModule() {
             take: PRINT_PAGE_SIZE,
             search: debouncedSearch || undefined,
             categoryId: selectedCategory === "all" ? undefined : selectedCategory,
+            status: statusFilter === "active" ? undefined : statusFilter,
+            sortBy: API_SORT_BY[sortKey],
+            sortOrder,
           },
           activeBranchId
         );
@@ -392,7 +435,7 @@ export function ProductsModule() {
         skip = nextOffset;
       }
 
-      return sortProductsForCurrentCriteria(rows);
+      return rows;
     };
 
     const fetchAllPendingRows = async () => {
@@ -577,7 +620,9 @@ export function ProductsModule() {
     categoryMap,
     debouncedSearch,
     selectedCategory,
-    sortProductsForCurrentCriteria,
+    sortKey,
+    sortOrder,
+    statusFilter,
     toast,
   ]);
 
@@ -590,6 +635,29 @@ export function ProductsModule() {
     onCloseDialog: () => setIsDialogOpen(false),
     onClearEditing: () => setEditingProduct(null),
   });
+
+  const priceEdit = usePriceEditMode({ products, mutateProducts });
+
+  // Fuera del modo "Editar precios", el monto; adentro, un casillero.
+  const renderPriceCell = (
+    product: Product,
+    field: InlinePriceField,
+    label: string
+  ) => {
+    if (!priceEdit.isEditing) return formatMoney(Number(product[field] ?? 0));
+    return (
+      <PriceEditInput
+        label={`${label} de ${product.name}`}
+        value={priceEdit.textOf(product, field)}
+        status={priceEdit.cellStatus(product, field)}
+        saveError={priceEdit.saveErrorOf(product.id)}
+        disabled={priceEdit.isSaving}
+        onElement={priceEdit.registerInput(product.id, field)}
+        onChange={(text) => priceEdit.setText(product, field, text)}
+        onKeyDown={priceEdit.onKeyDown(product, field)}
+      />
+    );
+  };
 
   const resolvedPageSize = Math.max(1, Number(take ?? PAGE_SIZE) || PAGE_SIZE);
   const totalPages = Math.max(1, Math.ceil(total / resolvedPageSize));
@@ -636,7 +704,7 @@ export function ProductsModule() {
         <TabsContent value="catalog" className="space-y-4">
           <Card>
             <CardHeader className="space-y-4">
-              <div className="grid gap-3 md:grid-cols-3">
+              <div className="grid gap-3 md:grid-cols-4">
                 <div className="relative md:col-span-2">
                   <Input
                     placeholder="Buscar por nombre, sku o codigo..."
@@ -653,6 +721,20 @@ export function ProductsModule() {
                   {categories.map((category) => (
                     <option key={category.value} value={category.value}>
                       {category.label}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  aria-label="Estado del producto"
+                  value={statusFilter}
+                  onChange={(event) =>
+                    setStatusFilter(event.target.value as ProductStatusFilter)
+                  }
+                  className="w-full px-3 py-2 border border-input bg-background rounded-md text-sm"
+                >
+                  {STATUS_OPTIONS.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
                     </option>
                   ))}
                 </select>
@@ -687,7 +769,28 @@ export function ProductsModule() {
                     {label}
                   </Button>
                 ))}
+                {!priceEdit.isEditing && (
+                  <Button
+                    size="sm"
+                    className="sm:ml-auto"
+                    onClick={priceEdit.start}
+                    disabled={!activeBranchId}
+                  >
+                    <Pencil className="mr-2 h-4 w-4" />
+                    Editar precios
+                  </Button>
+                )}
               </div>
+
+              {priceEdit.isEditing && (
+                <p className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm dark:border-amber-800 dark:bg-amber-950">
+                  <strong>Estás editando precios.</strong> El costo, el
+                  minorista y el mayorista de cada producto son casilleros:
+                  cambiá los que quieras (el margen se recalcula al escribir) y
+                  apretá &quot;Guardar cambios&quot; abajo. Los cambios se
+                  conservan si pasás de página o buscás otro producto.
+                </p>
+              )}
 
               {isError && (
                 <p className="text-sm text-destructive">
@@ -747,7 +850,7 @@ export function ProductsModule() {
                           Cargando productos...
                         </td>
                       </tr>
-                    ) : sortedProducts.length === 0 ? (
+                    ) : products.length === 0 ? (
                       <tr>
                         <td
                           colSpan={10}
@@ -757,11 +860,14 @@ export function ProductsModule() {
                         </td>
                       </tr>
                     ) : (
-                      sortedProducts.map((product) => {
-                        const retailMargin = getRetailMarginPercent(product);
-                        const wholesaleMargin = getWholesaleMarginPercent(product);
+                      products.map((product) => {
+                        const isInactive = product.isActive === false;
+                        // Con lo que se está tipeando: el margen se ve antes de guardar.
+                        const preview = priceEdit.previewOf(product);
+                        const retailMargin = getRetailMarginPercent(preview);
+                        const wholesaleMargin = getWholesaleMarginPercent(preview);
                         const sameRetailAndWholesalePrice =
-                          hasSameRetailAndWholesalePrice(product);
+                          hasSameRetailAndWholesalePrice(preview);
                         const lowRetailMargin =
                           !sameRetailAndWholesalePrice &&
                           retailMargin < RETAIL_MARGIN_GOOD_THRESHOLD;
@@ -770,7 +876,9 @@ export function ProductsModule() {
                         return (
                           <tr
                             key={product.id}
-                            className="border-t hover:bg-muted/20"
+                            className={`border-t hover:bg-muted/20 ${
+                              isInactive ? "text-muted-foreground" : ""
+                            }`}
                           >
                             <td className="p-2 text-xs border-r">
                               {product.pluCode ?? "-"}
@@ -778,19 +886,31 @@ export function ProductsModule() {
                             <td className="p-2 text-sm border-r font-medium">
                               <div className="flex flex-col gap-1">
                                 <span>{product.name}</span>
-                                {product.trackStock !== false && (
+                                {(product.trackStock !== false || isInactive) && (
                                   <div className="flex flex-wrap items-center gap-1">
-                                    <Badge
-                                      variant="outline"
-                                      className="text-[10px] font-semibold py-0 px-2"
-                                    >
-                                      {resolveStockMode(product) === "shared"
-                                        ? "Stock compartido"
-                                        : "Stock propio"}
-                                    </Badge>
-                                    <span className="text-[10px] text-muted-foreground">
-                                      {resolveStockConsumptionLabel(product)}
-                                    </span>
+                                    {isInactive && (
+                                      <Badge
+                                        variant="destructive"
+                                        className="text-[10px] font-semibold py-0 px-2"
+                                      >
+                                        Inactivo
+                                      </Badge>
+                                    )}
+                                    {product.trackStock !== false && (
+                                      <>
+                                        <Badge
+                                          variant="outline"
+                                          className="text-[10px] font-semibold py-0 px-2"
+                                        >
+                                          {resolveStockMode(product) === "shared"
+                                            ? "Stock compartido"
+                                            : "Stock propio"}
+                                        </Badge>
+                                        <span className="text-[10px] text-muted-foreground">
+                                          {resolveStockConsumptionLabel(product)}
+                                        </span>
+                                      </>
+                                    )}
                                   </div>
                                 )}
                               </div>
@@ -802,10 +922,10 @@ export function ProductsModule() {
                                 : "-"}
                             </td>
                             <td className="p-2 text-right text-xs border-r">
-                              {formatMoney(Number(product.costPrice ?? 0))}
+                              {renderPriceCell(product, "costPrice", "costo")}
                             </td>
                             <td className="p-2 text-right text-xs border-r">
-                              {formatMoney(Number(product.retailPrice ?? 0))}
+                              {renderPriceCell(product, "retailPrice", "precio minorista")}
                             </td>
                             <td
                               className={`p-2 text-right text-xs border-r font-semibold ${
@@ -821,7 +941,7 @@ export function ProductsModule() {
                                 : `${retailMargin.toFixed(2)}%`}
                             </td>
                             <td className="p-2 text-right text-xs border-r">
-                              {formatMoney(Number(product.wholesalePrice ?? 0))}
+                              {renderPriceCell(product, "wholesalePrice", "precio mayorista")}
                             </td>
                             <td
                               className={`p-2 text-right text-xs border-r font-semibold ${
@@ -848,10 +968,27 @@ export function ProductsModule() {
                             </td>
                             <td className="p-2 text-center text-xs">
                               <div className="flex justify-center gap-2">
+                                {isInactive && (
+                                  <Button
+                                    size="sm"
+                                    onClick={() => void handleReactivate(product)}
+                                    disabled={
+                                      priceEdit.isEditing ||
+                                      reactivatingId === product.id
+                                    }
+                                  >
+                                    {reactivatingId === product.id
+                                      ? "Reactivando..."
+                                      : "Reactivar"}
+                                  </Button>
+                                )}
+                                {/* Deshabilitados mientras se editan precios:
+                                    Tab pasa de casillero en casillero. */}
                                 <Button
                                   size="sm"
                                   variant="outline"
                                   onClick={() => handleEdit(product)}
+                                  disabled={priceEdit.isEditing}
                                 >
                                   Editar
                                 </Button>
@@ -862,6 +999,7 @@ export function ProductsModule() {
                                     setProductToDelete(product.id);
                                     setIsDeleteDialogOpen(true);
                                   }}
+                                  disabled={priceEdit.isEditing}
                                 >
                                   Eliminar
                                 </Button>
@@ -906,6 +1044,20 @@ export function ProductsModule() {
                     </Button>
                   </div>
                 </div>
+              )}
+
+              {priceEdit.isEditing && (
+                <PriceEditBar
+                  pendingCount={priceEdit.pendingCount}
+                  offScreenCount={priceEdit.offScreenCount}
+                  invalidCount={priceEdit.invalidCount}
+                  hasUnsaved={priceEdit.hasUnsaved}
+                  isSaving={priceEdit.isSaving}
+                  progress={priceEdit.progress}
+                  onSave={() => void priceEdit.save()}
+                  onDiscard={priceEdit.discard}
+                  onFinish={priceEdit.finish}
+                />
               )}
             </CardContent>
           </Card>
@@ -1150,7 +1302,7 @@ export function ProductsModule() {
                       size="sm"
                       variant="outline"
                       onClick={() => setHistoryPage((prev) => prev + 1)}
-                      disabled={historyPage * 20 >= historyTotal}
+                      disabled={historyPage * HISTORY_PAGE_SIZE >= historyTotal}
                     >
                       Siguiente
                     </Button>

@@ -156,3 +156,61 @@ describe("GES-02 — /users con un backend anterior al doc 03", () => {
     expect(user).toMatchObject({ branches: [], defaultBranchId: null });
   });
 });
+
+describe("Productos — inactivos, historial y eliminar (revisión 2026-12-04)", () => {
+  function respondWith(body: unknown) {
+    fetchMock.mockImplementation(
+      async () =>
+        new Response(JSON.stringify(body), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        })
+    );
+  }
+
+  function requestedUrl() {
+    const [url] = fetchMock.mock.calls[0] as [string];
+    return new URL(url, "http://localhost");
+  }
+
+  const emptyPage = {
+    items: [],
+    meta: { page: 1, limit: 20, total: 0, totalPages: 1, hasNextPage: false },
+  };
+
+  it("la lista pide los inactivos cuando se los filtra", async () => {
+    respondWith(emptyPage);
+    const { backendApi } = await freshBackendApi();
+
+    await backendApi.products.list({ skip: 0, take: 20, status: "inactive" });
+
+    expect(requestedUrl().searchParams.get("status")).toBe("inactive");
+  });
+
+  it("el historial pagina con page/limit: skip/take los rechaza el backend", async () => {
+    respondWith(emptyPage);
+    const { backendApi } = await freshBackendApi();
+
+    await backendApi.products.priceHistory({ skip: 40, take: 20 });
+
+    const params = requestedUrl().searchParams;
+    expect(params.get("page")).toBe("3");
+    expect(params.get("limit")).toBe("20");
+    expect(params.has("skip")).toBe(false);
+    expect(params.has("take")).toBe(false);
+  });
+
+  it("eliminar informa si el producto se desactivó en vez de borrarse", async () => {
+    respondWith({ outcome: "deactivated" });
+    const { backendApi } = await freshBackendApi();
+
+    await expect(backendApi.products.remove("p1")).resolves.toBe("deactivated");
+  });
+
+  it("eliminar con un backend anterior (responde true) cuenta como borrado", async () => {
+    respondWith(true);
+    const { backendApi } = await freshBackendApi();
+
+    await expect(backendApi.products.remove("p1")).resolves.toBe("deleted");
+  });
+});

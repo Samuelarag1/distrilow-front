@@ -50,6 +50,7 @@ import type {
   PricingMode,
   ProductPriceCostHistoryQuery,
   ProductPriceCostHistoryRow,
+  ProductRemoveOutcome,
   ProductReviewPendingQuery,
   ProductsListResponse,
   ProductsQuery,
@@ -2007,11 +2008,13 @@ export const backendApi = {
       if (!effectiveBranchId) {
         throw new Error("Missing branch context. Send x-branch-id header.");
       }
+      // Esta ruta pagina con page/limit y rechaza skip/take (400), así que
+      // va con buildOffsetQuery y no con buildQuery.
       const payload = await apiClientFetch.get<
         | PaginatedResponse<ProductPriceCostHistoryRow>
         | ProductPriceCostHistoryRow[]
       >(
-        `/products/history/prices${buildQuery(query)}`,
+        `/products/history/prices${buildOffsetQuery(query)}`,
         effectiveBranchId
           ? {
               headers: {
@@ -2022,10 +2025,17 @@ export const backendApi = {
       );
       return toPaginatedResponse(payload);
     },
-    remove: async (id: string) => {
-      const deleted = await apiClientFetch.delete<boolean>(`/products/${id}`);
+    remove: async (id: string): Promise<ProductRemoveOutcome> => {
+      const result = await apiClientFetch.delete<
+        { outcome?: unknown } | boolean
+      >(`/products/${id}`);
       emitProductsSync(getApiSession().branchId);
-      return deleted;
+      // Un backend anterior respondía true (siempre borraba).
+      return typeof result === "object" &&
+        result !== null &&
+        result.outcome === "deactivated"
+        ? "deactivated"
+        : "deleted";
     },
     uploadImageByProductId: async (id: string, formData: FormData) => {
       const uploaded = await apiClientFetch.post<UploadImageResponse>(
