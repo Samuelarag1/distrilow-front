@@ -1,4 +1,5 @@
 import type { Branch, BranchType, CreateBranchRequest } from "@/lib/api-types";
+import { normalizeBranchColor, type BranchColor } from "@/lib/branch-color";
 
 // The branch form (create, edit and onboarding), as plain functions. The
 // request carries exactly the fields the backend accepts for create and edit
@@ -14,6 +15,8 @@ export type BranchFormValues = {
   name: string;
   address: string;
   branchType: BranchType;
+  /** Null: no color, the branch looks neutral. */
+  color: BranchColor | null;
   phone: string;
   email: string;
 };
@@ -27,6 +30,7 @@ export const EMPTY_BRANCH_FORM: BranchFormValues = {
   name: "",
   address: "",
   branchType: "STORE",
+  color: null,
   phone: "",
   email: "",
 };
@@ -40,6 +44,7 @@ export function branchToFormValues(branch: Branch): BranchFormValues {
     name: branch.name ?? "",
     address: branch.address ?? "",
     branchType: branch.branchType ?? "STORE",
+    color: normalizeBranchColor(branch.color),
     phone: branch.phone ?? "",
     email: branch.email ?? "",
   };
@@ -62,6 +67,7 @@ export function toBranchRequest(values: BranchFormValues): CreateBranchRequest {
     name: values.name.trim(),
     address: values.address.trim(),
     branchType: values.branchType,
+    color: values.color,
     phone: values.phone.trim() || null,
     email: values.email.trim() || null,
   };

@@ -9,6 +9,7 @@ import { TransactionsProvider } from "./transactions-provider";
 import { ProductProvider } from "./product-provider";
 import { ActiveBranchBoundary, UserProvider } from "./user-provider";
 import { OfflineProvider } from "./offline-provider";
+import { BranchFrameSync } from "@/components/layout/branch-frame-sync";
 
 export function AppProviders({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -26,6 +27,7 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
       >
         <OfflineProvider>
           <UserProvider>
+            <BranchFrameSync />
             <ActiveBranchBoundary>{children}</ActiveBranchBoundary>
           </UserProvider>
         </OfflineProvider>
@@ -44,6 +46,7 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
     >
       <OfflineProvider>
         <UserProvider>
+          <BranchFrameSync />
           <BusinessProvider>
             <ActiveBranchBoundary>
               <TransactionsProvider autoLoadSales={false}>

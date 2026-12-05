@@ -27,7 +27,9 @@ describe("lib/session.ts — un solo escritor de la sesion", () => {
         user: { id: "ana", email: "ana@x.com", role: "seller" },
         session: {
           activeBranchId: "branch-A",
-          availableBranches: [{ id: "branch-A", name: "Centro", isDefault: true }],
+          availableBranches: [
+            { id: "branch-A", name: "Centro", color: "TEAL", isDefault: true },
+          ],
           needsOnboarding: false,
         },
       },
@@ -36,15 +38,70 @@ describe("lib/session.ts — un solo escritor de la sesion", () => {
 
     expect(getSession()).toEqual({
       accessToken: "token",
-      user: { id: "ana", email: "ana@x.com", role: "seller" },
-      branches: [{ id: "branch-A", name: "Centro", isDefault: true }],
+      // Without a name or photo yet (doc 05), both are null.
+      user: { id: "ana", email: "ana@x.com", role: "seller", name: null, avatarUrl: null },
+      branches: [{ id: "branch-A", name: "Centro", color: "TEAL", isDefault: true }],
       needsOnboarding: false,
     });
     expect(getActiveBranchId()).toBe("branch-A");
     expect(listener).toHaveBeenCalledTimes(1);
   });
 
-  it("normaliza las sucursales en un solo lugar (ids sueltos, branchId, valores vacios)", async () => {
+  it("el usuario trae nombre y foto; la cookie de pistas solo quién es y su rol (doc 05)", async () => {
+    const { applySession, getSession, toUserHint } = await freshSession();
+
+    applySession(
+      {
+        accessToken: "token",
+        user: {
+          id: "ana",
+          email: "ana@x.com",
+          role: "seller",
+          name: "  Ana Gómez ",
+          avatarUrl: "https://storage.test/avatars/ana/foto.webp?token=firmado",
+        },
+      },
+      "login"
+    );
+
+    const user = getSession().user!;
+    expect(user).toMatchObject({
+      name: "Ana Gómez",
+      avatarUrl: "https://storage.test/avatars/ana/foto.webp?token=firmado",
+    });
+    // A cookie travels with every request and can outlive the session: never
+    // the name nor the signed URL in it.
+    expect(toUserHint(user)).toEqual({ id: "ana", email: "ana@x.com", role: "seller" });
+  });
+
+  it("guardar el perfil cambia nombre y foto en la sesión al instante, sin tocar lo demás", async () => {
+    const { applySession, getSession, subscribeSession, updateSessionUser } =
+      await freshSession();
+
+    // Without a session there is nobody to update.
+    updateSessionUser({ name: "Nadie" });
+    expect(getSession().user).toBeNull();
+
+    applySession(
+      { accessToken: "token", user: { id: "ana", email: "ana@x.com", role: "seller" } },
+      "login"
+    );
+    subscribeSession(listener);
+
+    updateSessionUser({ name: " Ana Gómez ", avatarUrl: "https://storage.test/a.webp" });
+    expect(getSession()).toMatchObject({
+      accessToken: "token",
+      user: { id: "ana", role: "seller", name: "Ana Gómez", avatarUrl: "https://storage.test/a.webp" },
+    });
+
+    // Removing the photo leaves the name; an empty name goes back to none.
+    updateSessionUser({ avatarUrl: null });
+    updateSessionUser({ name: "   " });
+    expect(getSession().user).toMatchObject({ name: null, avatarUrl: null });
+    expect(listener).toHaveBeenCalledTimes(3);
+  });
+
+  it("normaliza las sucursales en un solo lugar (ids sueltos, branchId, valores vacios, color desconocido)", async () => {
     const { applySession, getSession } = await freshSession();
 
     applySession(
@@ -52,7 +109,7 @@ describe("lib/session.ts — un solo escritor de la sesion", () => {
         session: {
           availableBranches: [
             "branch-A",
-            { branchId: "branch-B", name: "Norte" },
+            { branchId: "branch-B", name: "Norte", color: "RED" },
             { id: "null" },
             { id: "  " },
           ] as never,
@@ -63,7 +120,7 @@ describe("lib/session.ts — un solo escritor de la sesion", () => {
 
     expect(getSession().branches).toEqual([
       { id: "branch-A", name: "Sucursal 1" },
-      { id: "branch-B", name: "Norte", isDefault: false },
+      { id: "branch-B", name: "Norte", color: null, isDefault: false },
     ]);
   });
 

@@ -13,6 +13,7 @@ const branch: Branch = {
   name: "Centro",
   address: "San Martín 50",
   branchType: "WAREHOUSE",
+  color: "TEAL",
   isActive: true,
   phone: null,
   email: "centro@negocio.com",
@@ -25,9 +26,18 @@ describe("abrir la edición carga los datos de la sucursal", () => {
       name: "Centro",
       address: "San Martín 50",
       branchType: "WAREHOUSE",
+      color: "TEAL",
       phone: "",
       email: "centro@negocio.com",
     });
+  });
+
+  it("una sucursal sin color, o con uno que la app no conoce, abre sin color", () => {
+    expect(branchToFormValues({ ...branch, color: null }).color).toBeNull();
+    expect(branchToFormValues({ ...branch, color: undefined }).color).toBeNull();
+    expect(
+      branchToFormValues({ ...branch, color: "RED" as never }).color,
+    ).toBeNull();
   });
 });
 
@@ -37,6 +47,7 @@ describe("lo que se envía (S1: contrato con el backend)", () => {
       "address",
       "branchType",
       "code",
+      "color",
       "email",
       "name",
       "phone",
@@ -49,6 +60,7 @@ describe("lo que se envía (S1: contrato con el backend)", () => {
       name: "Centro",
       address: "San Martín 50",
       branchType: "WAREHOUSE",
+      color: "TEAL",
       phone: null,
       email: "centro@negocio.com",
     });

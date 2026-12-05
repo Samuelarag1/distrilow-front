@@ -3,6 +3,8 @@ import { emitCashSync } from "@/lib/cash-live-sync";
 import { emitExpensesSync } from "@/lib/expenses-live-sync";
 import { emitProductsSync } from "@/lib/products-live-sync";
 import { emitSalesSync } from "@/lib/sales-live-sync";
+import { avatarFileName } from "@/lib/profile/avatar-image";
+import { normalizeProfile, textOrNull } from "@/lib/profile/profile";
 import type {
   AnalyticsSalesBatchQuery,
   AnalyticsSalesBatchResponse,
@@ -1704,6 +1706,10 @@ async function withRateLimitRetry<T>(
 function normalizeUser(user: User): User {
   return {
     ...user,
+    // A backend older than doc 05 doesn't send them: no name, no photo.
+    name: textOrNull(user.name),
+    phone: textOrNull(user.phone),
+    avatarUrl: textOrNull(user.avatarUrl),
     branches: Array.isArray(user.branches) ? user.branches : [],
     defaultBranchId: user.defaultBranchId ?? null,
   };
@@ -1771,6 +1777,24 @@ export const backendApi = {
       normalizeUser(await apiClientFetch.patch<User>(`/users/${id}`, body)),
     remove: (id: string) =>
       apiClientFetch.delete<boolean>(`/users/${id}`),
+  },
+  // Your own profile (doc 05): any signed-in user, only their own data.
+  profile: {
+    get: async () => normalizeProfile(await apiClientFetch.get<unknown>("/users/me")),
+    update: async (body: import("./api-types").UpdateMyProfileRequest) =>
+      normalizeProfile(await apiClientFetch.patch<unknown>("/users/me", body)),
+    /** The photo already prepared by lib/profile/avatar-image.ts (256 px). */
+    uploadAvatar: async (image: Blob) => {
+      const form = new FormData();
+      form.append("file", image, avatarFileName(image));
+      return normalizeProfile(await apiClientFetch.post<unknown>("/users/me/avatar", form));
+    },
+    removeAvatar: async () =>
+      normalizeProfile(await apiClientFetch.delete<unknown>("/users/me/avatar")),
+    /** 204 on success; a wrong current password answers 400 with its message. */
+    changePassword: async (body: import("./api-types").ChangeMyPasswordRequest) => {
+      await apiClientFetch.post<null>("/users/me/password", body);
+    },
   },
   branches: {
     list: () =>

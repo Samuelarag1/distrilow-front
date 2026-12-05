@@ -9,7 +9,14 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { FormField, focusFirstError } from "@/components/common/form-field";
+import { BranchColorDot } from "@/components/common/branch-color";
 import type { BranchType } from "@/lib/api-types";
+import {
+  BRANCH_COLORS,
+  BRANCH_COLOR_LABELS,
+  type BranchColor,
+} from "@/lib/branch-color";
+import { cn } from "@/lib/utils";
 import {
   BRANCH_TYPE_LABELS,
   type BranchFormErrors,
@@ -100,6 +107,48 @@ export function BranchFormFields({
             ))}
           </SelectContent>
         </Select>
+      </FormField>
+
+      <FormField
+        id={id("color")}
+        label="Color (opcional)"
+        hint="Identifica la sucursal en la barra lateral, el encabezado y la pestaña del navegador."
+      >
+        <div
+          id={id("color")}
+          role="radiogroup"
+          aria-label="Color de la sucursal"
+          className="flex flex-wrap gap-2"
+        >
+          {([null, ...BRANCH_COLORS] as Array<BranchColor | null>).map((color) => {
+            const selected = values.color === color;
+            return (
+              <button
+                key={color ?? "none"}
+                type="button"
+                role="radio"
+                aria-checked={selected}
+                onClick={() => onChange("color", color)}
+                className={cn(
+                  "inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-sm transition-colors",
+                  selected
+                    ? "border-foreground/50 bg-accent font-medium text-accent-foreground"
+                    : "border-input text-muted-foreground hover:bg-accent/60 hover:text-foreground"
+                )}
+              >
+                {color ? (
+                  <BranchColorDot color={color} className="h-3 w-3" />
+                ) : (
+                  <span
+                    aria-hidden
+                    className="h-3 w-3 rounded-full border border-dashed border-muted-foreground"
+                  />
+                )}
+                {color ? BRANCH_COLOR_LABELS[color] : "Sin color"}
+              </button>
+            );
+          })}
+        </div>
       </FormField>
 
       <div className="grid gap-4 sm:grid-cols-2">

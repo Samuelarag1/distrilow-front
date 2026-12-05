@@ -1,67 +1,76 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { Check, ImageIcon, RefreshCw } from "lucide-react";
+import useSWR from "swr";
 
 import { useUser } from "@/components/providers/user-provider";
 import { useToast } from "@/hooks/use-toast";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Badge } from "@/components/ui/badge";
+import { BrandSpinner } from "@/components/common/brand-spinner";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import {
-  buildDefaultAvatarUrl,
-  getPresetAvatarOptions,
-  resolveUserAvatar,
-} from "@/lib/avatar-utils";
+import { Card, CardContent } from "@/components/ui/card";
+import { ProfileIdentityCard } from "@/components/profile/profile-identity-card";
+import { ProfileDetailsCard } from "@/components/profile/profile-details-card";
+import { ProfileAccountCard } from "@/components/profile/profile-account-card";
+import { ProfileSecurityCard } from "@/components/profile/profile-security-card";
+import { backendApi } from "@/lib/backend-api";
+import type { ChangeMyPasswordRequest, MyProfile } from "@/lib/api-types";
+import { toUpdateMyProfileRequest, type ProfileFormValues } from "@/lib/profile/profile";
+import { updateSessionUser } from "@/lib/session";
+import { getUserFacingErrorMessage } from "@/lib/user-feedback";
 
-function dedupe(values: string[]) {
-  return Array.from(new Set(values));
-}
-
+/**
+ * Perfil (doc 05): your photo, name and phone, your account and your
+ * password. The data comes from GET /users/me when the screen opens; every
+ * save answers with the updated profile, which also goes into the session so
+ * the sidebar and the profile menu change at once.
+ */
 export function ProfileModule() {
-  const { currentUser, setAvatar } = useUser();
+  const { currentUser } = useUser();
   const { toast } = useToast();
 
-  const defaultAvatar = useMemo(() => {
-    if (!currentUser) return buildDefaultAvatarUrl("usuario");
-    return buildDefaultAvatarUrl(
-      currentUser.name || currentUser.email || currentUser.id
-    );
-  }, [currentUser]);
+  const {
+    data: profile,
+    error,
+    isLoading,
+    mutate,
+  } = useSWR(currentUser ? `profile:me:${currentUser.id}` : null, () =>
+    backendApi.profile.get()
+  );
 
-  const avatarOptions = useMemo(() => {
-    return dedupe([defaultAvatar, ...getPresetAvatarOptions(currentUser)]);
-  }, [defaultAvatar, currentUser]);
-
-  const [selectedAvatar, setSelectedAvatar] = useState<string>(defaultAvatar);
-
-  useEffect(() => {
-    setSelectedAvatar(resolveUserAvatar(currentUser));
-  }, [currentUser]);
-
-  if (!currentUser) {
-    return (
-      <div className="rounded-lg border p-6 text-sm text-muted-foreground">
-        No hay usuario activo.
-      </div>
-    );
-  }
-
-  const handleSaveAvatar = () => {
-    setAvatar(selectedAvatar);
-    toast({
-      title: "Perfil actualizado",
-      description: "Tu avatar quedo guardado para este usuario.",
-    });
+  const apply = async (next: MyProfile) => {
+    await mutate(next, { revalidate: false });
+    updateSessionUser({ name: next.name, avatarUrl: next.avatarUrl });
   };
 
-  const handleResetAvatar = () => {
-    setAvatar(null);
-    setSelectedAvatar(defaultAvatar);
+  const handleSaveDetails = async (values: ProfileFormValues) => {
+    try {
+      await apply(await backendApi.profile.update(toUpdateMyProfileRequest(values)));
+      toast({ title: "Datos guardados", description: "Tu nombre y teléfono quedaron actualizados." });
+    } catch (err) {
+      toast({
+        variant: "destructive",
+        title: "No pudimos guardar tus datos",
+        description: getUserFacingErrorMessage(err, "Revisá los datos e intentá de nuevo."),
+      });
+    }
+  };
+
+  // Photo errors are shown on the card, next to the photo.
+  const handleUpload = async (image: Blob) => {
+    await apply(await backendApi.profile.uploadAvatar(image));
+    toast({ title: "Foto actualizada" });
+  };
+
+  const handleRemove = async () => {
+    await apply(await backendApi.profile.removeAvatar());
+    toast({ title: "Foto quitada", description: "Se muestran tus iniciales." });
+  };
+
+  // Password errors are shown on the card, under the field.
+  const handleChangePassword = async (body: ChangeMyPasswordRequest) => {
+    await backendApi.profile.changePassword(body);
     toast({
-      title: "Avatar restablecido",
-      description: "Se aplico tu avatar predeterminado.",
+      title: "Contraseña cambiada",
+      description: "Las otras sesiones abiertas con tu cuenta se van a cerrar.",
     });
   };
 
@@ -69,78 +78,46 @@ export function ProfileModule() {
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Perfil</h1>
-        <p className="text-muted-foreground">
-          Configura la foto predeterminada de tu cuenta.
-        </p>
+        <p className="text-muted-foreground">Tus datos y tu cuenta en DistriLow.</p>
       </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base sm:text-lg">Vista previa</CardTitle>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center gap-4">
-            <Avatar className="h-16 w-16 rounded-xl border">
-              <AvatarImage src={selectedAvatar} alt={currentUser.name} />
-              <AvatarFallback className="rounded-xl">
-                {currentUser.name?.substring(0, 2).toUpperCase()}
-              </AvatarFallback>
-            </Avatar>
-            <div>
-              <p className="font-semibold">{currentUser.name ?? currentUser.email}</p>
-              <p className="text-sm text-muted-foreground">{currentUser.email}</p>
-              <Badge variant="secondary" className="mt-1 capitalize">
-                {currentUser.role}
-              </Badge>
-            </div>
-          </div>
+      {isLoading && (
+        <div className="flex min-h-[40vh] items-center justify-center">
+          <BrandSpinner label="Cargando tu perfil..." />
+        </div>
+      )}
 
-          <div className="flex flex-wrap gap-2">
-            <Button onClick={handleSaveAvatar}>Guardar avatar</Button>
-            <Button variant="outline" onClick={handleResetAvatar}>
-              <RefreshCw className="mr-2 h-4 w-4" />
-              Usar predeterminado
+      {error && !isLoading && (
+        <Card>
+          <CardContent className="flex flex-col items-start gap-3 p-6">
+            <p className="text-sm text-destructive">
+              {getUserFacingErrorMessage(error, "No pudimos cargar tu perfil.")}
+            </p>
+            <Button variant="outline" onClick={() => void mutate()}>
+              Reintentar
             </Button>
-          </div>
-        </CardContent>
-      </Card>
+          </CardContent>
+        </Card>
+      )}
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base sm:text-lg">Avatares disponibles</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="grid grid-cols-3 gap-3 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8">
-            {avatarOptions.map((avatarUrl) => {
-              const isSelected = selectedAvatar === avatarUrl;
-              return (
-                <button
-                  key={avatarUrl}
-                  type="button"
-                  onClick={() => setSelectedAvatar(avatarUrl)}
-                  className={`relative rounded-xl border p-2 transition ${
-                    isSelected
-                      ? "border-primary bg-primary/5 ring-2 ring-primary/40"
-                      : "border-border hover:border-primary/50"
-                  }`}
-                >
-                  <Avatar className="h-14 w-14 rounded-lg">
-                    <AvatarImage src={avatarUrl} alt="Avatar" />
-                    <AvatarFallback className="rounded-lg">
-                      <ImageIcon className="h-4 w-4" />
-                    </AvatarFallback>
-                  </Avatar>
-                  {isSelected && (
-                    <span className="absolute right-1 top-1 rounded-full bg-primary p-1 text-primary-foreground">
-                      <Check className="h-3 w-3" />
-                    </span>
-                  )}
-                </button>
-              );
-            })}
+      {profile && (
+        <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,320px)_minmax(0,1fr)]">
+          <ProfileIdentityCard
+            profile={profile}
+            onUpload={handleUpload}
+            onRemove={handleRemove}
+          />
+          <div className="flex min-w-0 flex-col gap-6">
+            <ProfileDetailsCard
+              key={`${profile.name ?? ""}|${profile.phone ?? ""}`}
+              profile={profile}
+              onSave={handleSaveDetails}
+            />
+            <ProfileAccountCard profile={profile} />
+            <ProfileSecurityCard onChangePassword={handleChangePassword} />
           </div>
-        </CardContent>
-      </Card>
+        </div>
+      )}
     </div>
   );
 }

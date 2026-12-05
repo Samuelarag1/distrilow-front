@@ -63,6 +63,15 @@ const config = {
           border: "hsl(var(--sidebar-border))",
           ring: "hsl(var(--sidebar-ring))",
         },
+        // DEFAULT is the active branch (html[data-branch-color]); the named
+        // ones are for a specific branch, e.g. each option of the selector.
+        branch: {
+          DEFAULT: "hsl(var(--branch))",
+          pink: "hsl(var(--branch-pink))",
+          teal: "hsl(var(--branch-teal))",
+          blue: "hsl(var(--branch-blue))",
+          violet: "hsl(var(--branch-violet))",
+        },
         chart: {
           "1": "hsl(var(--chart-1))",
           "2": "hsl(var(--chart-2))",

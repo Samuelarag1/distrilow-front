@@ -96,6 +96,8 @@ export function UserDialog({
     setErrors(found);
     if (hasErrors(found)) {
       focusFirstError([
+        ["user-name", found.name],
+        ["user-phone", found.phone],
         ["user-email", found.email],
         ["user-password", found.password],
         ["user-role", found.role],
@@ -135,6 +137,34 @@ export function UserDialog({
         </DialogHeader>
 
         <form onSubmit={handleSubmit} noValidate className="space-y-4">
+          {/* One column on a phone, two from sm up. */}
+          <div className="grid gap-4 sm:grid-cols-2">
+            <FormField
+              id="user-name"
+              label="Nombre y apellido (opcional)"
+              error={errors.name}
+            >
+              <Input
+                id="user-name"
+                autoComplete="off"
+                value={values.name}
+                onChange={(e) => set("name", e.target.value)}
+                placeholder="Ej: Ana Gómez"
+                autoFocus={!user}
+              />
+            </FormField>
+            <FormField id="user-phone" label="Teléfono (opcional)" error={errors.phone}>
+              <Input
+                id="user-phone"
+                type="tel"
+                autoComplete="off"
+                value={values.phone}
+                onChange={(e) => set("phone", e.target.value)}
+                placeholder="Ej: 351 555-1234"
+              />
+            </FormField>
+          </div>
+
           <FormField id="user-email" label="Email" error={errors.email}>
             <Input
               id="user-email"
@@ -145,7 +175,6 @@ export function UserDialog({
               value={values.email}
               onChange={(e) => set("email", e.target.value)}
               placeholder="usuario@empresa.com"
-              autoFocus={!user}
             />
           </FormField>
 

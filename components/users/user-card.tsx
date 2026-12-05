@@ -7,8 +7,8 @@ import {
   Power,
   Star,
   Trash2,
-  User as UserIcon,
 } from "lucide-react";
+import { UserAvatar } from "@/components/common/user-avatar";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -47,13 +47,22 @@ export function UserCard({
       <CardContent className="p-6 space-y-4">
         <div className="flex items-start justify-between gap-2">
           <div className="flex min-w-0 items-center gap-4">
-            <div className="h-12 w-12 shrink-0 rounded-full bg-primary/10 flex items-center justify-center">
-              <UserIcon className="h-6 w-6 text-primary" />
-            </div>
+            <UserAvatar
+              name={user.name}
+              email={user.email}
+              src={user.avatarUrl}
+              className="h-12 w-12 shrink-0"
+            />
             <div className="min-w-0">
-              <h3 className="truncate font-bold text-lg" title={user.email}>
-                {user.email}
+              {/* The name when they have one (doc 05), the email below it. */}
+              <h3 className="truncate font-bold text-lg" title={user.name || user.email}>
+                {user.name || user.email}
               </h3>
+              {user.name && (
+                <p className="truncate text-sm text-muted-foreground" title={user.email}>
+                  {user.email}
+                </p>
+              )}
               <div className="mt-1 flex flex-wrap items-center gap-1.5">
                 <Badge variant="secondary" className="text-[10px]">
                   {ROLE_LABELS[user.role] ?? user.role}
