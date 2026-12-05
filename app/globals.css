@@ -299,3 +299,20 @@
     transform: translateY(0);
   }
 }
+
+/* ── Página pública /links ── */
+@keyframes links-rise {
+  from { opacity: 0; transform: translateY(18px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes links-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgb(37 211 102 / 0.55); }
+  60% { box-shadow: 0 0 0 12px rgb(37 211 102 / 0); }
+}
+@keyframes links-zoom { from { transform: scale(1.12); } to { transform: scale(1); } }
+.links-rise { animation: links-rise 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.links-pulse { animation: links-pulse 2.4s ease-out infinite; }
+.links-zoom { animation: links-zoom 14s ease-out both; }
+@media (prefers-reduced-motion: reduce) {
+  .links-rise, .links-pulse, .links-zoom { animation: none !important; }
+}
