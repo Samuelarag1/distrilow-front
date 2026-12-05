@@ -14,6 +14,9 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const isPosRoute = pathname === "/pos" || pathname.startsWith("/pos/");
 
+  // Página pública de enlaces: sin sesión ni datos de la app.
+  if (pathname === "/links") return <>{children}</>;
+
   if (isPosRoute) {
     return (
       <SWRConfig
