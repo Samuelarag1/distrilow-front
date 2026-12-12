@@ -243,8 +243,8 @@ export function SalesModule() {
           <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">Analisis de Ventas</h1>
           <p className="text-muted-foreground">Seguimiento completo del rendimiento de ventas</p>
         </div>
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
-          <div className="grid gap-1">
+        <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-row sm:items-end">
+          <div className="grid min-w-0 gap-1">
             <label className="text-xs font-medium text-muted-foreground">
               Desde
             </label>
@@ -255,7 +255,7 @@ export function SalesModule() {
               className="w-full sm:w-40"
             />
           </div>
-          <div className="grid gap-1">
+          <div className="grid min-w-0 gap-1">
             <label className="text-xs font-medium text-muted-foreground">
               Hasta
             </label>
@@ -266,7 +266,11 @@ export function SalesModule() {
               className="w-full sm:w-40"
             />
           </div>
-          <Button variant="outline" onClick={() => handleExport("pdf")}>
+          <Button
+            variant="outline"
+            className="col-span-2"
+            onClick={() => handleExport("pdf")}
+          >
             <Download className="mr-2 h-4 w-4" />
             Exportar
           </Button>
@@ -276,7 +280,7 @@ export function SalesModule() {
       {isSummaryLoading && <p className="text-sm text-muted-foreground">Cargando ventas...</p>}
 
       <Tabs value={selectedPeriod} onValueChange={setSelectedPeriod} className="space-y-6">
-        <TabsList className="grid w-full grid-cols-4">
+        <TabsList className="grid h-auto w-full grid-cols-2 sm:grid-cols-4">
           <TabsTrigger value="daily">Diario</TabsTrigger>
           <TabsTrigger value="monthly">Mensual</TabsTrigger>
           <TabsTrigger value="quarterly">Trimestral</TabsTrigger>
@@ -286,7 +290,7 @@ export function SalesModule() {
         <TabsContent value="daily" className="space-y-6">
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <Card>
-              <CardContent className="p-6">
+              <CardContent className="p-4 sm:p-6">
                 <div className="flex items-center justify-between">
                   <div>
                     <p className="text-sm font-medium text-muted-foreground">Ventas Hoy</p>
@@ -311,7 +315,7 @@ export function SalesModule() {
             </Card>
 
             <Card>
-              <CardContent className="p-6">
+              <CardContent className="p-4 sm:p-6">
                 <div className="flex items-center justify-between">
                   <div>
                     <p className="text-sm font-medium text-muted-foreground">Ganancias del Periodo</p>
@@ -336,7 +340,7 @@ export function SalesModule() {
             </Card>
 
             <Card>
-              <CardContent className="p-6">
+              <CardContent className="p-4 sm:p-6">
                 <div className="flex items-center justify-between">
                   <div>
                     <p className="text-sm font-medium text-muted-foreground">Pedidos Hoy</p>
@@ -361,7 +365,7 @@ export function SalesModule() {
             </Card>
 
             <Card>
-              <CardContent className="p-6">
+              <CardContent className="p-4 sm:p-6">
                 <div className="flex items-center justify-between">
                   <div>
                     <p className="text-sm font-medium text-muted-foreground">Ticket Promedio</p>
@@ -392,7 +396,7 @@ export function SalesModule() {
         <TabsContent value="monthly" className="space-y-6">
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             <Card>
-              <CardContent className="p-6">
+              <CardContent className="p-4 sm:p-6">
                 <div className="flex items-center justify-between">
                   <div>
                     <p className="text-sm font-medium text-muted-foreground">Ventas del Periodo</p>
@@ -423,7 +427,7 @@ export function SalesModule() {
             </Card>
 
             {/* <Card>
-              <CardContent className="p-6">
+              <CardContent className="p-4 sm:p-6">
                 <div className="flex items-center justify-between">
                   <div>
                     <p className="text-sm font-medium text-muted-foreground">Ganancia del Periodo</p>
@@ -454,7 +458,7 @@ export function SalesModule() {
             </Card> */}
 
             {/* <Card>
-              <CardContent className="p-6">
+              <CardContent className="p-4 sm:p-6">
                 <div className="flex items-center justify-between">
                   <div>
                     <p className="text-sm font-medium text-muted-foreground">Margen del Periodo</p>
@@ -486,7 +490,7 @@ export function SalesModule() {
             </Card> */}
 
             <Card>
-              <CardContent className="p-6">
+              <CardContent className="p-4 sm:p-6">
                 <div className="flex items-center justify-between">
                   <div>
                     <p className="text-sm font-medium text-muted-foreground">Pedidos del Periodo</p>
@@ -515,7 +519,7 @@ export function SalesModule() {
               backendApi.reporting.sales.priceTypes.summary (se sacó el 2026-11-09
               porque se pedía sin mostrarse). */}
           {/* <Card>
-            <CardContent className="p-6">
+            <CardContent className="p-4 sm:p-6">
               <p className="text-sm font-semibold mb-4">Margen real por canal de precio</p>
               <div className="grid gap-4 sm:grid-cols-3">
                 <div className="rounded-lg border bg-muted/30 p-4 space-y-1">

@@ -38,6 +38,12 @@ import { backendApi } from "@/lib/backend-api";
 import { normalizeSale } from "@/lib/adapters/sales";
 import { useDebouncedValue } from "@/components/products/hooks/useDebouncedValue";
 import {
+  FilterField,
+  FiltersBar,
+  filterSelectClassName,
+  type ActiveFilter,
+} from "@/components/common/filters-bar";
+import {
   getPaymentMethodLabel,
   formatWholeAmountInput,
   getSalePaymentTypeBadgeClassName,
@@ -84,6 +90,24 @@ type SalesSort =
   | "totalAmount:desc"
   | "totalAmount:asc";
 type SalesPaymentTypeFilter = "all" | "CASH" | "TRANSFER" | "MIXED" | "OTHER";
+
+const STATUS_FILTER_OPTIONS: Array<{ value: string; label: string }> = [
+  { value: "all", label: "Todos" },
+  { value: "PENDING", label: "Pendiente" },
+  { value: "PARTIALLY_PAID", label: "Parcial" },
+  { value: "PAID", label: "Pagada" },
+  { value: "CANCELLED", label: "Cancelada" },
+];
+
+const PAYMENT_FILTER_OPTIONS: Array<{
+  value: SalesPaymentTypeFilter;
+  label: string;
+}> = [
+  { value: "all", label: "Todos los pagos" },
+  { value: "CASH", label: "Solo efectivo" },
+  { value: "TRANSFER", label: "Solo transferencia" },
+  { value: "MIXED", label: "Mixto" },
+];
 
 function getSalePaymentDisplayLabel(sale: Sale) {
   if (sale.paidAmount <= Number.EPSILON) {
@@ -204,6 +228,34 @@ export function SalesTable() {
   const currentPageSafe = Math.max(1, Number(meta?.page ?? currentPage));
   const totalRows = Math.max(0, Number(meta?.total ?? 0));
 
+  // Lo que se ve como etiqueta con X en el celular.
+  const activeFilters: ActiveFilter[] = [];
+  if (selectedStatus !== "all") {
+    activeFilters.push({
+      key: "status",
+      label:
+        STATUS_FILTER_OPTIONS.find((option) => option.value === selectedStatus)
+          ?.label ?? "Estado",
+      onRemove: () => {
+        setSelectedStatus("all");
+        setCurrentPage(1);
+      },
+    });
+  }
+  if (selectedPaymentType !== "all") {
+    activeFilters.push({
+      key: "payment",
+      label:
+        PAYMENT_FILTER_OPTIONS.find(
+          (option) => option.value === selectedPaymentType
+        )?.label ?? "Pago",
+      onRemove: () => {
+        setSelectedPaymentType("all");
+        setCurrentPage(1);
+      },
+    });
+  }
+
   const openPayDialog = (sale: Sale) => {
     setSaleToPay(sale);
     setPayAmount(
@@ -296,49 +348,66 @@ export function SalesTable() {
       </CardHeader>
       <CardContent>
         <div className="space-y-4">
-          <div className="flex flex-col sm:flex-row gap-4">
-            <div className="relative flex-1">
-              <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-              <Input
-                placeholder="Buscar por ID, nota o pendiente..."
-                value={searchQuery}
-                onChange={(event) => {
-                  setSearchQuery(event.target.value);
-                  setCurrentPage(1);
-                }}
-                className="pl-8"
-              />
-            </div>
-            <select
-              value={selectedStatus}
-              onChange={(event) => {
-                setSelectedStatus(event.target.value);
-                setCurrentPage(1);
-              }}
-              className="px-3 py-2 border border-input bg-background rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-ring"
-            >
-              <option value="all">Todos</option>
-              <option value="PENDING">Pendiente</option>
-              <option value="PARTIALLY_PAID">Parcial</option>
-              <option value="PAID">Pagada</option>
-              <option value="CANCELLED">Cancelada</option>
-            </select>
-            <select
-              value={selectedPaymentType}
-              onChange={(event) => {
-                setSelectedPaymentType(
-                  event.target.value as SalesPaymentTypeFilter
-                );
-                setCurrentPage(1);
-              }}
-              className="px-3 py-2 border border-input bg-background rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-ring"
-            >
-              <option value="all">Todos los pagos</option>
-              <option value="CASH">Solo efectivo</option>
-              <option value="TRANSFER">Solo transferencia</option>
-              <option value="MIXED">Mixto</option>
-            </select>
-          </div>
+          <FiltersBar
+            search={
+              <>
+                <Search className="absolute left-2.5 top-3 h-4 w-4 text-muted-foreground" />
+                <Input
+                  placeholder="Buscar por ID, nota o pendiente..."
+                  value={searchQuery}
+                  onChange={(event) => {
+                    setSearchQuery(event.target.value);
+                    setCurrentPage(1);
+                  }}
+                  className="pl-8"
+                />
+              </>
+            }
+            filters={
+              <>
+                <FilterField label="Estado" className="md:w-40">
+                  <select
+                    value={selectedStatus}
+                    onChange={(event) => {
+                      setSelectedStatus(event.target.value);
+                      setCurrentPage(1);
+                    }}
+                    className={filterSelectClassName}
+                  >
+                    {STATUS_FILTER_OPTIONS.map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </select>
+                </FilterField>
+                <FilterField label="Forma de pago" className="md:w-48">
+                  <select
+                    value={selectedPaymentType}
+                    onChange={(event) => {
+                      setSelectedPaymentType(
+                        event.target.value as SalesPaymentTypeFilter
+                      );
+                      setCurrentPage(1);
+                    }}
+                    className={filterSelectClassName}
+                  >
+                    {PAYMENT_FILTER_OPTIONS.map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </select>
+                </FilterField>
+              </>
+            }
+            activeFilters={activeFilters}
+            onClearAll={() => {
+              setSelectedStatus("all");
+              setSelectedPaymentType("all");
+              setCurrentPage(1);
+            }}
+          />
 
           {salesError && (
             <p className="text-sm text-destructive">
@@ -348,7 +417,134 @@ export function SalesTable() {
             </p>
           )}
 
-          <div className="border rounded-lg overflow-hidden">
+          {/* Celular: una tarjeta por venta, con los botones con nombre. */}
+          <div className="space-y-3 md:hidden">
+            {isTableLoading
+              ? Array.from({ length: 4 }).map((_, index) => (
+                  <div key={index} className="space-y-2 rounded-lg border p-3">
+                    <Skeleton className="h-4 w-32" />
+                    <Skeleton className="h-6 w-24" />
+                    <Skeleton className="h-4 w-full" />
+                    <Skeleton className="h-9 w-full" />
+                  </div>
+                ))
+              : paginatedSales.map((sale) => {
+                  const rowStatus = getSaleRowStatus(sale);
+                  const canPay =
+                    sale.lifecycleStatus !== "CANCELLED" &&
+                    sale.outstandingAmount > 0;
+                  const canCancel = sale.lifecycleStatus !== "CANCELLED";
+                  const pendingReason = getSalePendingReasonDisplay(sale);
+
+                  return (
+                    <div key={sale.id} className="rounded-lg border p-3">
+                      <div className="flex items-start justify-between gap-2">
+                        <p className="text-xs text-muted-foreground">
+                          {new Date(sale.date).toLocaleString()}
+                        </p>
+                        <Badge className={getStatusColor(rowStatus)}>
+                          {getStatusText(rowStatus)}
+                        </Badge>
+                      </div>
+
+                      <div className="mt-2 flex items-center justify-between gap-2">
+                        <p className="text-xl font-bold">
+                          {formatMoney(sale.totalAmount)}
+                        </p>
+                        <Badge
+                          className={getSalePaymentTypeBadgeClassName(
+                            sale.paymentType
+                          )}
+                        >
+                          {getSalePaymentDisplayLabel(sale)}
+                        </Badge>
+                      </div>
+
+                      <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+                        <span>
+                          Pagado:{" "}
+                          <span className="font-medium text-foreground">
+                            {formatMoney(sale.paidAmount)}
+                          </span>
+                        </span>
+                        <span>
+                          Saldo:{" "}
+                          <span
+                            className={`font-medium ${
+                              sale.outstandingAmount > 0
+                                ? "text-orange-600"
+                                : "text-foreground"
+                            }`}
+                          >
+                            {formatMoney(sale.outstandingAmount)}
+                          </span>
+                        </span>
+                        {sale.paymentBreakdownByMethod.card > Number.EPSILON ? (
+                          <span>
+                            Tarjetas:{" "}
+                            {formatMoney(sale.paymentBreakdownByMethod.card)}
+                          </span>
+                        ) : null}
+                        {sale.paymentBreakdownByMethod.other > Number.EPSILON ? (
+                          <span>
+                            Otros:{" "}
+                            {formatMoney(sale.paymentBreakdownByMethod.other)}
+                          </span>
+                        ) : null}
+                      </div>
+
+                      {pendingReason || sale.note ? (
+                        <div className="mt-2 space-y-1 break-words text-xs">
+                          {pendingReason ? (
+                            <p className="font-medium text-amber-700">
+                              Motivo pendiente: {pendingReason}
+                            </p>
+                          ) : null}
+                          {sale.note ? (
+                            <p className="text-muted-foreground">
+                              Nota: {sale.note}
+                            </p>
+                          ) : null}
+                        </div>
+                      ) : null}
+
+                      <div className="mt-3 flex gap-2">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="flex-1"
+                          onClick={() => setDetailSaleId(sale.id)}
+                        >
+                          <Eye className="mr-1.5 h-3.5 w-3.5" />
+                          Ver
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="flex-1"
+                          onClick={() => openPayDialog(sale)}
+                          disabled={!canPay}
+                        >
+                          <Wallet className="mr-1.5 h-3.5 w-3.5" />
+                          Cobrar
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="flex-1"
+                          onClick={() => setCancelTarget(sale)}
+                          disabled={!canCancel}
+                        >
+                          <Ban className="mr-1.5 h-3.5 w-3.5" />
+                          Anular
+                        </Button>
+                      </div>
+                    </div>
+                  );
+                })}
+          </div>
+
+          <div className="hidden overflow-hidden rounded-lg border md:block">
             <div className="overflow-x-auto">
               <table className="w-full">
                 <thead className="bg-muted/50">
@@ -560,9 +756,9 @@ export function SalesTable() {
         }}
       >
         <DialogContent className="flex max-h-[92vh] max-w-4xl flex-col gap-0 overflow-hidden p-0">
-          <div className="border-b bg-gradient-to-br from-emerald-500/10 via-background to-sky-500/10 p-6">
+          <div className="border-b bg-gradient-to-br from-emerald-500/10 via-background to-sky-500/10 p-4 sm:p-6">
             <DialogHeader className="space-y-3 text-left">
-              <DialogTitle className="text-2xl font-black tracking-tight">
+              <DialogTitle className="text-xl font-black tracking-tight sm:text-2xl">
                 Registrar cobro pendiente
               </DialogTitle>
               <DialogDescription className="max-w-2xl text-sm leading-6">
@@ -570,43 +766,43 @@ export function SalesTable() {
               </DialogDescription>
             </DialogHeader>
 
-            <div className="mt-5 grid gap-3 sm:grid-cols-4">
-              <div className="rounded-2xl border bg-background/80 p-4 shadow-sm">
-                <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+            <div className="mt-4 grid grid-cols-2 gap-2 sm:mt-5 sm:grid-cols-4 sm:gap-3">
+              <div className="rounded-2xl border bg-background/80 p-3 shadow-sm sm:p-4">
+                <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-foreground sm:text-xs">
                   Venta
                 </p>
-                <p className="mt-2 text-sm font-bold">
+                <p className="mt-1 break-all text-xs font-bold sm:mt-2 sm:text-sm">
                   {saleForPayment?.id ?? "-"}
                 </p>
               </div>
-              <div className="rounded-2xl border bg-background/80 p-4 shadow-sm">
-                <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+              <div className="rounded-2xl border bg-background/80 p-3 shadow-sm sm:p-4">
+                <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-foreground sm:text-xs">
                   Total
                 </p>
-                <p className="mt-2 text-xl font-black">
+                <p className="mt-1 text-lg font-black sm:mt-2 sm:text-xl">
                   {formatMoney(saleForPayment?.totalAmount ?? 0)}
                 </p>
               </div>
-              <div className="rounded-2xl border bg-background/80 p-4 shadow-sm">
-                <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+              <div className="rounded-2xl border bg-background/80 p-3 shadow-sm sm:p-4">
+                <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-foreground sm:text-xs">
                   Pagado
                 </p>
-                <p className="mt-2 text-xl font-black text-emerald-600">
+                <p className="mt-1 text-lg font-black sm:mt-2 sm:text-xl text-emerald-600">
                   {formatMoney(saleForPayment?.paidAmount ?? 0)}
                 </p>
               </div>
-              <div className="rounded-2xl border bg-background/80 p-4 shadow-sm">
-                <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+              <div className="rounded-2xl border bg-background/80 p-3 shadow-sm sm:p-4">
+                <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-foreground sm:text-xs">
                   Saldo
                 </p>
-                <p className="mt-2 text-xl font-black text-orange-600">
+                <p className="mt-1 text-lg font-black sm:mt-2 sm:text-xl text-orange-600">
                   {formatMoney(saleForPayment?.outstandingAmount ?? 0)}
                 </p>
               </div>
             </div>
           </div>
 
-          <div className="grid min-h-0 flex-1 gap-6 overflow-y-auto p-6 lg:grid-cols-[1.15fr_0.85fr]">
+          <div className="grid min-h-0 flex-1 gap-6 overflow-y-auto p-4 sm:p-6 lg:grid-cols-[1.15fr_0.85fr]">
             <div className="space-y-4">
               <div className="rounded-2xl border bg-card p-5 shadow-sm">
                 <div className="flex items-center justify-between gap-3">
@@ -776,7 +972,7 @@ export function SalesTable() {
             </div>
           </div>
 
-          <DialogFooter className="border-t px-6 py-4 sm:flex-row sm:items-center sm:justify-between sm:space-x-0">
+          <DialogFooter className="gap-2 border-t px-4 py-3 sm:flex-row sm:px-6 sm:py-4 sm:items-center sm:justify-between sm:space-x-0">
             <p className="text-sm text-muted-foreground">
               El pago se aplicará sobre el saldo pendiente actual.
             </p>
