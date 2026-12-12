@@ -36,6 +36,8 @@ type Branch = {
   /** Sin dirección todavía: se muestra "Dirección a confirmar" y no aparece "Cómo llegar". */
   address?: string;
   mapsUrl?: string;
+  /** WhatsApp de la sucursal: 549 + característica + número, sin espacios ni guiones. */
+  whatsapp: string;
   /** Un renglón por cada grupo de días. */
   hours: string[];
   /** Foto en public/links/ (reemplazala por una propia con el mismo nombre). */
@@ -50,8 +52,8 @@ const WHATSAPP_NUMBER = "5493516457790";
 const EMAIL = "distrilow@gmail.com";
 
 /** Link de WhatsApp con el mensaje ya escrito. */
-function whatsappUrl(message: string): string {
-  return `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`;
+function whatsappUrl(number: string, message: string): string {
+  return `https://wa.me/${number}?text=${encodeURIComponent(message)}`;
 }
 
 /** El botón destacado (verde, con pulso). */
@@ -90,11 +92,15 @@ const BRANCHES: Branch[] = [
     name: "Santa Ana",
     address: "Santa Ana 5768",
     mapsUrl: "https://www.google.com/maps/search/?api=1&query=Santa+Ana+5768%2C+C%C3%B3rdoba",
+    whatsapp: WHATSAPP_NUMBER,
     hours: HOURS,
     photo: "/links/sucursal-1.webp",
   },
   {
     name: "Congreso",
+    address: "Congreso 5396",
+    mapsUrl: "https://www.google.com/maps/search/?api=1&query=Congreso+5396%2C+C%C3%B3rdoba",
+    whatsapp: "5493513406565",
     hours: HOURS,
     photo: "/links/sucursal-2.webp",
   },
@@ -301,7 +307,10 @@ export default function LinksPage() {
                     <div className="mt-2 flex gap-2">
                       <a
                         href={safeHref(
-                          whatsappUrl(`¡Hola! Te escribo por la sucursal ${branch.name}.`),
+                          whatsappUrl(
+                            branch.whatsapp,
+                            `¡Hola! Te escribo por la sucursal ${branch.name}.`,
+                          ),
                         )}
                         {...external}
                         className="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-[#25D366] font-semibold text-white transition hover:bg-[#20bd5a] active:scale-[0.98]"
