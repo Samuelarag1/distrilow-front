@@ -1,6 +1,7 @@
 ﻿import type React from "react";
 import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
+import { Analytics } from "@vercel/analytics/next";
 
 import { AppProviders } from "@/components/providers/app-providers";
 import { PwaRegister } from "@/components/pwa/pwa-register";
@@ -57,6 +58,7 @@ export default function RootLayout({
           <PwaRegister />
           <AppProviders>{children}</AppProviders>
           <Toaster />
+          <Analytics />
         </ThemeProvider>
       </body>
     </html>
