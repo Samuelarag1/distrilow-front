@@ -43,15 +43,23 @@ type Branch = {
 /** El botón destacado (verde, con pulso). */
 const WHATSAPP: LinkItem = {
   label: "Pedí por WhatsApp",
-  href: "https://wa.me/5490000000000",
+  detail: "351 645-7790",
+  href: "https://wa.me/5493516457790",
   icon: MessageCircle,
 };
 
 const MAIN_LINKS: LinkItem[] = [
   {
+    label: "Lista de precios",
+    detail: "Precios minoristas y mayoristas",
+    href: "https://docs.google.com/spreadsheets/d/1vmt71D3RldbUofu14jw5_6itM40KuQWrGf5K5Lt6xnM/edit?gid=1801369210#gid=1801369210",
+    icon: FileText,
+    iconClassName: "bg-primary shadow-lg shadow-primary/40",
+  },
+  {
     label: "Instagram",
-    detail: "@distrilow",
-    href: "https://instagram.com/distrilow",
+    detail: "@distri.low",
+    href: "https://www.instagram.com/distri.low/",
     icon: Instagram,
     iconClassName: "bg-gradient-to-tr from-[#feda75] via-[#d62976] to-[#4f5bd5] shadow-lg shadow-[#d62976]/40",
   },
@@ -75,7 +83,6 @@ const BRANCHES: Branch[] = [
 ];
 
 const MORE_LINKS: LinkItem[] = [
-  { label: "Lista de precios", href: "https://example.com/lista-de-precios", icon: FileText },
   { label: "Facebook", href: "https://facebook.com/distrilow", icon: Facebook },
   { label: "TikTok", href: "https://tiktok.com/@distrilow", icon: Music2 },
   { label: "Email", detail: "contacto@ejemplo.com", href: "mailto:contacto@ejemplo.com", icon: Mail },
