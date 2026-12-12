@@ -46,6 +46,9 @@ type Branch = {
 
 const WHATSAPP_NUMBER = "5493516457790";
 
+/** Se muestra abajo de todo, junto al ©. */
+const EMAIL = "distrilow@gmail.com";
+
 /** Link de WhatsApp con el mensaje ya escrito. */
 function whatsappUrl(message: string): string {
   return `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`;
@@ -104,8 +107,8 @@ const MORE_LINKS: LinkItem[] = [
   { label: "TikTok", href: "https://tiktok.com/@distrilow", icon: Music2, hidden: true },
   {
     label: "Email",
-    detail: "distrilow@gmail.com",
-    href: "mailto:distrilow@gmail.com",
+    detail: EMAIL,
+    href: `mailto:${EMAIL}`,
     icon: Mail,
     hidden: true,
   },
@@ -335,7 +338,15 @@ export default function LinksPage() {
           </>
         )}
 
-        <p className="pt-6 text-xs text-white/50">© {new Date().getFullYear()} DistriLow</p>
+        <p className="pt-6 text-center text-xs text-white/50">
+          © {new Date().getFullYear()} DistriLow ·{" "}
+          <a
+            href={safeHref(`mailto:${EMAIL}`)}
+            className="underline-offset-2 transition hover:text-white hover:underline"
+          >
+            {EMAIL}
+          </a>
+        </p>
       </main>
     </div>
   );
