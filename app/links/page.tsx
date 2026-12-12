@@ -36,10 +36,14 @@ type Branch = {
   /** Sin dirección todavía: se muestra "Dirección a confirmar" y no aparece "Cómo llegar". */
   address?: string;
   mapsUrl?: string;
+  /** WhatsApp de la sucursal: 549 + característica + número, sin espacios ni guiones. */
+  whatsapp: string;
   /** Un renglón por cada grupo de días. */
   hours: string[];
   /** Foto en public/links/ (reemplazala por una propia con el mismo nombre). */
   photo: string;
+  /** Qué parte de la foto se ve si no entra entera (por defecto, el centro). */
+  photoPosition?: string;
 };
 
 // ───────────── Datos de la página: textos, links y fotos ─────────────
@@ -50,8 +54,8 @@ const WHATSAPP_NUMBER = "5493516457790";
 const EMAIL = "distrilow@gmail.com";
 
 /** Link de WhatsApp con el mensaje ya escrito. */
-function whatsappUrl(message: string): string {
-  return `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`;
+function whatsappUrl(number: string, message: string): string {
+  return `https://wa.me/${number}?text=${encodeURIComponent(message)}`;
 }
 
 /** El botón destacado (verde, con pulso). */
@@ -64,7 +68,7 @@ const WHATSAPP: LinkItem = {
 
 const HOURS = [
   "Lun a Vie · 09:00 – 13:30 y 17:30 – 20:30",
-  "Sábados · 09:00 – 13:00 y 18:00 – 21:00",
+  "Sábados · 09:00 – 13:30 y 18:00 – 21:00",
   "Domingos · Cerrado",
 ];
 
@@ -90,11 +94,17 @@ const BRANCHES: Branch[] = [
     name: "Santa Ana",
     address: "Santa Ana 5768",
     mapsUrl: "https://www.google.com/maps/search/?api=1&query=Santa+Ana+5768%2C+C%C3%B3rdoba",
+    whatsapp: WHATSAPP_NUMBER,
     hours: HOURS,
-    photo: "/links/sucursal-1.webp",
+    photo: "/links/santana.webp",
+    // Foto vertical: se encuadra arriba para que se vea el cartel.
+    photoPosition: "object-[center_15%]",
   },
   {
     name: "Congreso",
+    address: "Congreso 5396",
+    mapsUrl: "https://www.google.com/maps/search/?api=1&query=Congreso+5396%2C+C%C3%B3rdoba",
+    whatsapp: "5493513406565",
     hours: HOURS,
     photo: "/links/sucursal-2.webp",
   },
@@ -275,7 +285,9 @@ export default function LinksPage() {
                       alt={`Foto de ${branch.name}`}
                       fill
                       sizes="(max-width: 448px) 100vw, 448px"
-                      className="object-cover transition duration-700 group-hover:scale-110"
+                      className={`object-cover transition duration-700 group-hover:scale-110 ${
+                        branch.photoPosition ?? ""
+                      }`}
                     />
                     <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/10 to-transparent" />
                     <span className="absolute left-3 top-3 rounded-full bg-white/90 px-3 py-1 text-xs font-bold text-black shadow">
@@ -301,7 +313,10 @@ export default function LinksPage() {
                     <div className="mt-2 flex gap-2">
                       <a
                         href={safeHref(
-                          whatsappUrl(`¡Hola! Te escribo por la sucursal ${branch.name}.`),
+                          whatsappUrl(
+                            branch.whatsapp,
+                            `¡Hola! Te escribo por la sucursal ${branch.name}.`,
+                          ),
                         )}
                         {...external}
                         className="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-[#25D366] font-semibold text-white transition hover:bg-[#20bd5a] active:scale-[0.98]"
