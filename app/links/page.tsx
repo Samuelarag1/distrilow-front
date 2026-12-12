@@ -66,7 +66,7 @@ const WHATSAPP: LinkItem = {
 
 const HOURS = [
   "Lun a Vie · 09:00 – 13:30 y 17:30 – 20:30",
-  "Sábados · 09:00 – 13:00 y 18:00 – 21:00",
+  "Sábados · 09:00 – 13:30 y 18:00 – 21:00",
   "Domingos · Cerrado",
 ];
 
