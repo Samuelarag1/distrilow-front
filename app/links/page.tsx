@@ -106,7 +106,9 @@ const BRANCHES: Branch[] = [
     mapsUrl: "https://www.google.com/maps/search/?api=1&query=Congreso+5396%2C+C%C3%B3rdoba",
     whatsapp: "5493513406565",
     hours: HOURS,
-    photo: "/links/sucursal-2.webp",
+    photo: "/links/congreso.webp",
+    // Foto vertical con mucho techo: se encuadra abajo para que se vean góndolas y ofertas.
+    photoPosition: "object-[center_65%]",
   },
 ];
 
