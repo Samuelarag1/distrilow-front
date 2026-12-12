@@ -27,26 +27,43 @@ type LinkItem = {
   icon: LucideIcon;
   /** Color del círculo del ícono (por defecto, blanco translúcido). */
   iconClassName?: string;
+  /** true: no se muestra (por ejemplo, hasta tener el link real). */
+  hidden?: boolean;
 };
 
 type Branch = {
   name: string;
-  address: string;
-  hours: string;
+  /** Sin dirección todavía: se muestra "Dirección a confirmar" y no aparece "Cómo llegar". */
+  address?: string;
+  mapsUrl?: string;
+  /** Un renglón por cada grupo de días. */
+  hours: string[];
   /** Foto en public/links/ (reemplazala por una propia con el mismo nombre). */
   photo: string;
-  mapsUrl: string;
 };
 
-// ───────────── EJEMPLOS: reemplazá textos, links y fotos por los reales ─────────────
+// ───────────── Datos de la página: textos, links y fotos ─────────────
+
+const WHATSAPP_NUMBER = "5493516457790";
+
+/** Link de WhatsApp con el mensaje ya escrito. */
+function whatsappUrl(message: string): string {
+  return `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`;
+}
 
 /** El botón destacado (verde, con pulso). */
 const WHATSAPP: LinkItem = {
   label: "Pedí por WhatsApp",
   detail: "351 645-7790",
-  href: "https://wa.me/5493516457790",
+  href: `https://wa.me/${WHATSAPP_NUMBER}`,
   icon: MessageCircle,
 };
+
+const HOURS = [
+  "Lun a Vie · 09:00 – 13:30 y 17:30 – 20:30",
+  "Sábados · 09:00 – 13:00 y 18:00 – 21:00",
+  "Domingos · Cerrado",
+];
 
 const MAIN_LINKS: LinkItem[] = [
   {
@@ -67,26 +84,33 @@ const MAIN_LINKS: LinkItem[] = [
 
 const BRANCHES: Branch[] = [
   {
-    name: "Sucursal Centro",
-    address: "Dirección de ejemplo 123",
-    hours: "Lun a Sáb · 8 a 20 h",
+    name: "Santa Ana",
+    address: "Santa Ana 5768",
+    mapsUrl: "https://www.google.com/maps/search/?api=1&query=Santa+Ana+5768%2C+C%C3%B3rdoba",
+    hours: HOURS,
     photo: "/links/sucursal-1.webp",
-    mapsUrl: "https://maps.google.com/?q=Direccion+de+ejemplo+123",
   },
   {
-    name: "Sucursal Norte",
-    address: "Dirección de ejemplo 456",
-    hours: "Lun a Sáb · 8 a 20 h",
+    name: "Congreso",
+    hours: HOURS,
     photo: "/links/sucursal-2.webp",
-    mapsUrl: "https://maps.google.com/?q=Direccion+de+ejemplo+456",
   },
 ];
 
+// Desactivados por ahora (hidden: true): no se muestran. Si los tres quedan
+// ocultos, tampoco aparece el título "Más links".
 const MORE_LINKS: LinkItem[] = [
-  { label: "Facebook", href: "https://facebook.com/distrilow", icon: Facebook },
-  { label: "TikTok", href: "https://tiktok.com/@distrilow", icon: Music2 },
-  { label: "Email", detail: "contacto@ejemplo.com", href: "mailto:contacto@ejemplo.com", icon: Mail },
+  { label: "Facebook", href: "https://facebook.com/distrilow", icon: Facebook, hidden: true },
+  { label: "TikTok", href: "https://tiktok.com/@distrilow", icon: Music2, hidden: true },
+  {
+    label: "Email",
+    detail: "distrilow@gmail.com",
+    href: "mailto:distrilow@gmail.com",
+    icon: Mail,
+    hidden: true,
+  },
 ];
+const VISIBLE_MORE_LINKS = MORE_LINKS.filter((link) => !link.hidden);
 
 // ──────────────────────────────────────────────────────────────────────────────
 
@@ -261,20 +285,38 @@ export default function LinksPage() {
                   <div className="flex flex-col gap-2 p-4">
                     <p className="flex items-start gap-2 text-sm text-white/85">
                       <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden />
-                      {branch.address}
+                      {branch.address ?? "Dirección a confirmar"}
                     </p>
-                    <p className="flex items-center gap-2 text-sm text-white/85">
-                      <Clock className="h-4 w-4 shrink-0 text-primary" aria-hidden />
-                      {branch.hours}
-                    </p>
-                    <a
-                      href={safeHref(branch.mapsUrl)}
-                      {...external}
-                      className="mt-2 flex min-h-12 items-center justify-center gap-2 rounded-xl bg-white font-semibold text-black transition hover:bg-white/90 active:scale-[0.98]"
-                    >
-                      <Navigation className="h-4 w-4 transition group-hover:rotate-12" aria-hidden />
-                      Cómo llegar
-                    </a>
+                    <div className="flex items-start gap-2 text-sm text-white/85">
+                      <Clock className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden />
+                      <ul className="flex flex-col gap-0.5">
+                        {branch.hours.map((line) => (
+                          <li key={line}>{line}</li>
+                        ))}
+                      </ul>
+                    </div>
+                    <div className="mt-2 flex gap-2">
+                      <a
+                        href={safeHref(
+                          whatsappUrl(`¡Hola! Te escribo por la sucursal ${branch.name}.`),
+                        )}
+                        {...external}
+                        className="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-[#25D366] font-semibold text-white transition hover:bg-[#20bd5a] active:scale-[0.98]"
+                      >
+                        <MessageCircle className="h-4 w-4" aria-hidden />
+                        WhatsApp
+                      </a>
+                      {branch.mapsUrl && (
+                        <a
+                          href={safeHref(branch.mapsUrl)}
+                          {...external}
+                          className="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-white font-semibold text-black transition hover:bg-white/90 active:scale-[0.98]"
+                        >
+                          <Navigation className="h-4 w-4 transition group-hover:rotate-12" aria-hidden />
+                          Cómo llegar
+                        </a>
+                      )}
+                    </div>
                   </div>
                 </div>
               </article>
@@ -282,12 +324,16 @@ export default function LinksPage() {
           })}
         </div>
 
-        <SectionTitle order={ORDER_MORE}>Más links</SectionTitle>
-        <nav className="flex w-full flex-col gap-3" aria-label="Más links">
-          {MORE_LINKS.map((link, index) => (
-            <LinkButton key={link.label} {...link} order={ORDER_MORE + 1 + index} />
-          ))}
-        </nav>
+        {VISIBLE_MORE_LINKS.length > 0 && (
+          <>
+            <SectionTitle order={ORDER_MORE}>Más links</SectionTitle>
+            <nav className="flex w-full flex-col gap-3" aria-label="Más links">
+              {VISIBLE_MORE_LINKS.map((link, index) => (
+                <LinkButton key={link.label} {...link} order={ORDER_MORE + 1 + index} />
+              ))}
+            </nav>
+          </>
+        )}
 
         <p className="pt-6 text-xs text-white/50">© {new Date().getFullYear()} DistriLow</p>
       </main>
