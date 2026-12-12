@@ -42,6 +42,8 @@ type Branch = {
   hours: string[];
   /** Foto en public/links/ (reemplazala por una propia con el mismo nombre). */
   photo: string;
+  /** Qué parte de la foto se ve si no entra entera (por defecto, el centro). */
+  photoPosition?: string;
 };
 
 // ───────────── Datos de la página: textos, links y fotos ─────────────
@@ -94,7 +96,9 @@ const BRANCHES: Branch[] = [
     mapsUrl: "https://www.google.com/maps/search/?api=1&query=Santa+Ana+5768%2C+C%C3%B3rdoba",
     whatsapp: WHATSAPP_NUMBER,
     hours: HOURS,
-    photo: "/links/sucursal-1.webp",
+    photo: "/links/santana.webp",
+    // Foto vertical: se encuadra arriba para que se vea el cartel.
+    photoPosition: "object-[center_15%]",
   },
   {
     name: "Congreso",
@@ -281,7 +285,9 @@ export default function LinksPage() {
                       alt={`Foto de ${branch.name}`}
                       fill
                       sizes="(max-width: 448px) 100vw, 448px"
-                      className="object-cover transition duration-700 group-hover:scale-110"
+                      className={`object-cover transition duration-700 group-hover:scale-110 ${
+                        branch.photoPosition ?? ""
+                      }`}
                     />
                     <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/10 to-transparent" />
                     <span className="absolute left-3 top-3 rounded-full bg-white/90 px-3 py-1 text-xs font-bold text-black shadow">
