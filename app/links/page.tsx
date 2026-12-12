@@ -58,11 +58,10 @@ function whatsappUrl(number: string, message: string): string {
   return `https://wa.me/${number}?text=${encodeURIComponent(message)}`;
 }
 
-/** El botón destacado (verde, con pulso). */
+/** El botón destacado (verde, con pulso): el canal de WhatsApp. */
 const WHATSAPP: LinkItem = {
-  label: "Pedí por WhatsApp",
-  detail: "351 645-7790",
-  href: `https://wa.me/${WHATSAPP_NUMBER}`,
+  label: "Sumate a nuestro canal",
+  href: "https://whatsapp.com/channel/0029VbDzm841t90jA3nsi33t",
   icon: MessageCircle,
 };
 
