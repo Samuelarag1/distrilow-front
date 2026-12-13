@@ -17,6 +17,18 @@ import { PriceEditInput } from "./components/PriceEditInput";
 import { PriceEditBar } from "./components/PriceEditBar";
 import type { InlinePriceField } from "@/lib/inline-price-edit";
 import { DeleteProductDialog } from "./components/DeleteProductDialog";
+import {
+  ProductMobileCard,
+  type ProductMarginView,
+} from "./components/ProductMobileCard";
+import {
+  FilterField,
+  FiltersBar,
+  SortSelect,
+  filterSelectClassName,
+  type ActiveFilter,
+} from "@/components/common/filters-bar";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { swrFetcher } from "@/lib/swr-fetcher";
 import { backendApi } from "@/lib/backend-api";
 import { getUserFacingErrorMessage } from "@/lib/user-feedback";
@@ -52,6 +64,16 @@ const STATUS_OPTIONS: Array<{ value: ProductStatusFilter; label: string }> = [
   { value: "active", label: "Activos" },
   { value: "inactive", label: "Inactivos" },
   { value: "all", label: "Activos e inactivos" },
+];
+
+const SORT_OPTIONS: Array<{ key: SortKey; asc: string; desc: string }> = [
+  { key: "name", asc: "Nombre (A a Z)", desc: "Nombre (Z a A)" },
+  { key: "cost", asc: "Costo (menor a mayor)", desc: "Costo (mayor a menor)" },
+  {
+    key: "margin",
+    asc: "Margen (menor a mayor)",
+    desc: "Margen (mayor a menor)",
+  },
 ];
 
 const PAGE_SIZE = 20;
@@ -637,6 +659,47 @@ export function ProductsModule() {
   });
 
   const priceEdit = usePriceEditMode({ products, mutateProducts });
+  // Tabla o tarjetas se elige en JS (no con CSS): en "Editar precios" cada
+  // casillero se registra para que Enter baje al siguiente, y si estuvieran
+  // los dos dibujados se registraría dos veces.
+  const isMobile = useIsMobile();
+
+  // Lo que se ve como etiqueta con X en el celular. "Activos" es el estado
+  // de siempre, así que no cuenta como filtro.
+  const activeFilters: ActiveFilter[] = [];
+  if (selectedCategory !== "all") {
+    activeFilters.push({
+      key: "category",
+      label: categoryMap.get(selectedCategory) ?? "Categoría",
+      onRemove: () => setSelectedCategory("all"),
+    });
+  }
+  if (statusFilter !== "active") {
+    activeFilters.push({
+      key: "status",
+      label:
+        STATUS_OPTIONS.find((option) => option.value === statusFilter)
+          ?.label ?? "Estado",
+      onRemove: () => setStatusFilter("active"),
+    });
+  }
+
+  // Con lo que se está tipeando: el margen se ve antes de guardar.
+  const getMarginView = (product: Product): ProductMarginView => {
+    const preview = priceEdit.previewOf(product);
+    const retailMargin = getRetailMarginPercent(preview);
+    const wholesaleMargin = getWholesaleMarginPercent(preview);
+    const sameRetailAndWholesalePrice = hasSameRetailAndWholesalePrice(preview);
+    return {
+      retailMargin,
+      wholesaleMargin,
+      sameRetailAndWholesalePrice,
+      lowRetailMargin:
+        !sameRetailAndWholesalePrice &&
+        retailMargin < RETAIL_MARGIN_GOOD_THRESHOLD,
+      lowWholesaleMargin: wholesaleMargin < WHOLESALE_MARGIN_GOOD_THRESHOLD,
+    };
+  };
 
   // Fuera del modo "Editar precios", el monto; adentro, un casillero.
   const renderPriceCell = (
@@ -675,7 +738,7 @@ export function ProductsModule() {
             Productos
           </h1>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center">
           <Button
             variant="outline"
             onClick={() => void handlePrintCurrentTable()}
@@ -695,53 +758,90 @@ export function ProductsModule() {
       </div>
 
       <Tabs value={activeTab} onValueChange={setActiveTab}>
-        <TabsList className="grid w-full grid-cols-3">
-          <TabsTrigger value="catalog">Catalogo</TabsTrigger>
-          <TabsTrigger value="pending">Pendientes de revision</TabsTrigger>
-          <TabsTrigger value="history">Historial precio/costo</TabsTrigger>
+        {/* En el celular, nombres cortos para que las tres entren sin pisarse. */}
+        <TabsList className="grid h-auto w-full grid-cols-3">
+          <TabsTrigger value="catalog" className="px-2">
+            Catálogo
+          </TabsTrigger>
+          <TabsTrigger value="pending" className="px-2">
+            <span className="sm:hidden">Pendientes</span>
+            <span className="hidden sm:inline">Pendientes de revisión</span>
+          </TabsTrigger>
+          <TabsTrigger value="history" className="px-2">
+            <span className="sm:hidden">Historial</span>
+            <span className="hidden sm:inline">Historial precio/costo</span>
+          </TabsTrigger>
         </TabsList>
 
         <TabsContent value="catalog" className="space-y-4">
           <Card>
             <CardHeader className="space-y-4">
-              <div className="grid gap-3 md:grid-cols-4">
-                <div className="relative md:col-span-2">
+              <FiltersBar
+                search={
                   <Input
                     placeholder="Buscar por nombre, sku o codigo..."
                     value={searchQuery}
                     onChange={(event) => setSearchQuery(event.target.value)}
                   />
-                </div>
-                <select
-                  value={selectedCategory}
-                  onChange={(event) => setSelectedCategory(event.target.value)}
-                  className="w-full px-3 py-2 border border-input bg-background rounded-md text-sm"
-                >
-                  <option value="all">Todas las categorias</option>
-                  {categories.map((category) => (
-                    <option key={category.value} value={category.value}>
-                      {category.label}
-                    </option>
-                  ))}
-                </select>
-                <select
-                  aria-label="Estado del producto"
-                  value={statusFilter}
-                  onChange={(event) =>
-                    setStatusFilter(event.target.value as ProductStatusFilter)
-                  }
-                  className="w-full px-3 py-2 border border-input bg-background rounded-md text-sm"
-                >
-                  {STATUS_OPTIONS.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {option.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
+                }
+                filters={
+                  <>
+                    <FilterField label="Categoría" className="md:w-52">
+                      <select
+                        value={selectedCategory}
+                        onChange={(event) =>
+                          setSelectedCategory(event.target.value)
+                        }
+                        className={filterSelectClassName}
+                      >
+                        <option value="all">Todas las categorias</option>
+                        {categories.map((category) => (
+                          <option key={category.value} value={category.value}>
+                            {category.label}
+                          </option>
+                        ))}
+                      </select>
+                    </FilterField>
+                    <FilterField label="Estado del producto" className="md:w-48">
+                      <select
+                        value={statusFilter}
+                        onChange={(event) =>
+                          setStatusFilter(
+                            event.target.value as ProductStatusFilter
+                          )
+                        }
+                        className={filterSelectClassName}
+                      >
+                        {STATUS_OPTIONS.map((option) => (
+                          <option key={option.value} value={option.value}>
+                            {option.label}
+                          </option>
+                        ))}
+                      </select>
+                    </FilterField>
+                  </>
+                }
+                mobileFilters={
+                  <SortSelect
+                    sortKey={sortKey}
+                    sortOrder={sortOrder}
+                    options={SORT_OPTIONS}
+                    onChange={(key, order) => {
+                      setSortKey(key);
+                      setSortOrder(order);
+                    }}
+                  />
+                }
+                activeFilters={activeFilters}
+                onClearAll={() => {
+                  setSelectedCategory("all");
+                  setStatusFilter("active");
+                }}
+              />
 
               <div className="flex flex-wrap items-center gap-2">
-                <Label className="text-xs text-muted-foreground">
+                {/* En el celular el orden está en el panel de Filtros. */}
+                <Label className="hidden text-xs text-muted-foreground md:block">
                   Ordenar:
                 </Label>
                 {(
@@ -754,6 +854,7 @@ export function ProductsModule() {
                   <Button
                     key={key}
                     size="sm"
+                    className="hidden md:inline-flex"
                     variant={sortKey === key ? "default" : "outline"}
                     onClick={() => {
                       if (sortKey === key) {
@@ -772,7 +873,7 @@ export function ProductsModule() {
                 {!priceEdit.isEditing && (
                   <Button
                     size="sm"
-                    className="sm:ml-auto"
+                    className="w-full md:ml-auto md:w-auto"
                     onClick={priceEdit.start}
                     disabled={!activeBranchId}
                   >
@@ -800,6 +901,56 @@ export function ProductsModule() {
               )}
             </CardHeader>
             <CardContent>
+              {isMobile ? (
+                <div className="space-y-3">
+                  {isLoading ? (
+                    <p className="p-6 text-center text-sm text-muted-foreground">
+                      Cargando productos...
+                    </p>
+                  ) : products.length === 0 ? (
+                    <p className="p-6 text-center text-sm text-muted-foreground">
+                      Sin productos para los filtros seleccionados.
+                    </p>
+                  ) : (
+                    products.map((product) => (
+                      <ProductMobileCard
+                        key={product.id}
+                        product={product}
+                        categoryLabel={
+                          product.categoryId
+                            ? categoryMap.get(product.categoryId) ??
+                              product.categoryId
+                            : "Sin categoría"
+                        }
+                        stockLabel={
+                          product.trackStock !== false
+                            ? resolveStockMode(product) === "shared"
+                              ? "Stock compartido"
+                              : "Stock propio"
+                            : null
+                        }
+                        stockConsumptionLabel={
+                          product.trackStock !== false
+                            ? resolveStockConsumptionLabel(product)
+                            : null
+                        }
+                        margins={getMarginView(product)}
+                        renderPrice={(field, label) =>
+                          renderPriceCell(product, field, label)
+                        }
+                        isEditingPrices={priceEdit.isEditing}
+                        isReactivating={reactivatingId === product.id}
+                        onReactivate={() => void handleReactivate(product)}
+                        onEdit={() => handleEdit(product)}
+                        onDelete={() => {
+                          setProductToDelete(product.id);
+                          setIsDeleteDialogOpen(true);
+                        }}
+                      />
+                    ))
+                  )}
+                </div>
+              ) : (
               <div className="overflow-auto rounded-md border">
                 <table className="w-full min-w-[1100px] border-collapse">
                   <thead className="bg-muted/40">
@@ -862,17 +1013,13 @@ export function ProductsModule() {
                     ) : (
                       products.map((product) => {
                         const isInactive = product.isActive === false;
-                        // Con lo que se está tipeando: el margen se ve antes de guardar.
-                        const preview = priceEdit.previewOf(product);
-                        const retailMargin = getRetailMarginPercent(preview);
-                        const wholesaleMargin = getWholesaleMarginPercent(preview);
-                        const sameRetailAndWholesalePrice =
-                          hasSameRetailAndWholesalePrice(preview);
-                        const lowRetailMargin =
-                          !sameRetailAndWholesalePrice &&
-                          retailMargin < RETAIL_MARGIN_GOOD_THRESHOLD;
-                        const lowWholesaleMargin =
-                          wholesaleMargin < WHOLESALE_MARGIN_GOOD_THRESHOLD;
+                        const {
+                          retailMargin,
+                          wholesaleMargin,
+                          sameRetailAndWholesalePrice,
+                          lowRetailMargin,
+                          lowWholesaleMargin,
+                        } = getMarginView(product);
                         return (
                           <tr
                             key={product.id}
@@ -1012,6 +1159,7 @@ export function ProductsModule() {
                   </tbody>
                 </table>
               </div>
+              )}
 
               {!!activeBranchId && !isLoading && total > 0 && (
                 <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -1071,7 +1219,57 @@ export function ProductsModule() {
               </p>
             </CardHeader>
             <CardContent>
-              <div className="rounded-md border overflow-auto">
+              <div className="space-y-3 md:hidden">
+                {isLoadingPending ? (
+                  <p className="p-6 text-center text-sm text-muted-foreground">
+                    Cargando pendientes...
+                  </p>
+                ) : pendingRows.length === 0 ? (
+                  <p className="p-6 text-center text-sm text-muted-foreground">
+                    No hay productos pendientes.
+                  </p>
+                ) : (
+                  pendingRows.map((product) => (
+                    <div key={product.id} className="rounded-lg border p-3">
+                      <p className="break-words font-semibold leading-tight">
+                        {product.name}
+                      </p>
+                      <p className="mt-0.5 text-xs text-muted-foreground">
+                        SKU <span className="font-mono">{product.sku}</span>
+                        {product.pluCode ? ` · PLU ${product.pluCode}` : ""}
+                      </p>
+                      <div className="mt-2 flex flex-wrap gap-1">
+                        {product.priceReviewPending && (
+                          <Badge variant="secondary">Revisar precio</Badge>
+                        )}
+                        {product.costReviewPending && (
+                          <Badge variant="secondary">Revisar costo</Badge>
+                        )}
+                      </div>
+                      <div className="mt-3 flex gap-2">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="flex-1"
+                          onClick={() => handleEdit(product)}
+                        >
+                          Editar
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="flex-1"
+                          onClick={() => handleResolvePendingFlags(product)}
+                        >
+                          Marcar revisado
+                        </Button>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+
+              <div className="hidden rounded-md border overflow-auto md:block">
                 <table className="w-full min-w-[720px]">
                   <thead className="bg-muted/40">
                     <tr>
@@ -1197,7 +1395,56 @@ export function ProductsModule() {
               </p>
             </CardHeader>
             <CardContent>
-              <div className="rounded-md border overflow-auto">
+              <div className="space-y-3 md:hidden">
+                {isLoadingHistory ? (
+                  <p className="p-6 text-center text-sm text-muted-foreground">
+                    Cargando historial...
+                  </p>
+                ) : historyRows.length === 0 ? (
+                  <p className="p-6 text-center text-sm text-muted-foreground">
+                    Sin historial de cambios.
+                  </p>
+                ) : (
+                  historyRows.map((row) => (
+                    <div key={row.id} className="rounded-lg border p-3">
+                      <p className="break-words font-semibold leading-tight">
+                        {row.name ?? row.product?.name ?? "Producto eliminado"}
+                      </p>
+                      <p className="mt-0.5 text-xs text-muted-foreground">
+                        {row.createdAt
+                          ? new Date(row.createdAt).toLocaleString()
+                          : "-"}
+                      </p>
+                      <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
+                        {(
+                          [
+                            ["Costo", row.oldCostPrice, row.newCostPrice],
+                            ["Minorista", row.oldRetailPrice, row.newRetailPrice],
+                            [
+                              "Mayorista",
+                              row.oldWholesalePrice,
+                              row.newWholesalePrice,
+                            ],
+                          ] as const
+                        ).map(([label, before, after]) => (
+                          <div key={label} className="contents">
+                            <dt className="text-muted-foreground">{label}</dt>
+                            <dd className="text-right">
+                              {formatMoney(Number(before ?? 0))}
+                              {" → "}
+                              <span className="font-semibold">
+                                {formatMoney(Number(after ?? 0))}
+                              </span>
+                            </dd>
+                          </div>
+                        ))}
+                      </dl>
+                    </div>
+                  ))
+                )}
+              </div>
+
+              <div className="hidden rounded-md border overflow-auto md:block">
                 <table className="w-full min-w-[960px]">
                   <thead className="bg-muted/40">
                     <tr>

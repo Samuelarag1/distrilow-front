@@ -489,6 +489,7 @@ export function InventoryLotsSection({
                     type="button"
                     size="sm"
                     variant="outline"
+                    className="h-auto max-w-full whitespace-normal py-1.5 text-left"
                     onClick={() => {
                       setFilterProductId(product.id);
                       setFilterProductQuery(product.name);
@@ -501,7 +502,7 @@ export function InventoryLotsSection({
               </div>
             )}
             {filterProductId && (
-              <Badge variant="secondary" className="gap-2">
+              <Badge variant="secondary" className="max-w-full gap-2 break-all">
                 productId: {filterProductId}
                 <button
                   type="button"
@@ -558,6 +559,7 @@ export function InventoryLotsSection({
                       type="button"
                       size="sm"
                       variant="outline"
+                      className="h-auto max-w-full whitespace-normal py-1.5 text-left"
                       onClick={() => {
                         setFormProductId(product.id);
                         setFormProductLabel(product.name);

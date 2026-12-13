@@ -55,6 +55,12 @@ import {
   type NormalizedInventoryOverviewPage,
 } from "@/lib/adapters/inventory-overview";
 import { InventoryLotsSection } from "@/components/modules/inventory-lots-section";
+import {
+  FilterField,
+  FiltersBar,
+  SortSelect,
+  filterSelectClassName,
+} from "@/components/common/filters-bar";
 import { useDebouncedValue } from "@/components/products/hooks/useDebouncedValue";
 import { getUserFacingErrorMessage } from "@/lib/user-feedback";
 import {
@@ -65,6 +71,17 @@ import {
 
 type SortKey = "name" | "stock" | "category" | "price";
 type SortOrder = "asc" | "desc";
+
+const INVENTORY_SORT_OPTIONS: Array<{
+  key: SortKey;
+  asc: string;
+  desc: string;
+}> = [
+  { key: "name", asc: "Nombre (A a Z)", desc: "Nombre (Z a A)" },
+  { key: "stock", asc: "Stock (menor a mayor)", desc: "Stock (mayor a menor)" },
+  { key: "category", asc: "Categoría (A a Z)", desc: "Categoría (Z a A)" },
+  { key: "price", asc: "Precio (menor a mayor)", desc: "Precio (mayor a menor)" },
+];
 const LOW_STOCK_THRESHOLD = 5;
 
 function normalizeBranchContextId(value: string | null | undefined) {
@@ -1228,12 +1245,14 @@ export function InventoryModule() {
             {status === "out" ? "Sin stock" : "Reposicion urgente"}
           </div>
         )}
-        <div className="flex flex-col md:flex-row items-center gap-6">
+        <div className="flex flex-col gap-4 md:flex-row md:items-center md:gap-6">
           <div className="flex-1 min-w-0 w-full">
-            <div className="flex items-center justify-between mb-2">
-              <div className="flex items-center gap-3">
+            {/* En el celular el nombre puede ir en dos renglones y la
+                cantidad queda a la derecha sin aplastarlo. */}
+            <div className="mb-2 flex items-start justify-between gap-3 sm:items-center">
+              <div className="flex min-w-0 items-center gap-3">
                 <div
-                  className={`p-2.5 rounded-xl ${
+                  className={`shrink-0 rounded-xl p-2 sm:p-2.5 ${
                     status === "low" || status === "out"
                       ? "bg-red-500/10"
                       : "bg-primary/10"
@@ -1242,11 +1261,11 @@ export function InventoryModule() {
                   <img
                     src={resolveInventoryRowImage(item)}
                     alt={itemName}
-                    className="h-10 w-10 rounded-md object-cover"
+                    className="h-8 w-8 rounded-md object-cover sm:h-10 sm:w-10"
                   />
                 </div>
-                <div>
-                  <h3 className="font-bold text-lg leading-tight truncate group-hover:text-primary transition-colors">
+                <div className="min-w-0">
+                  <h3 className="line-clamp-2 break-words text-base font-bold leading-tight transition-colors group-hover:text-primary sm:truncate sm:text-lg">
                     {itemName}
                   </h3>
                   <div className="mt-1 flex flex-wrap items-center gap-1.5">
@@ -1269,9 +1288,9 @@ export function InventoryModule() {
                   </div>
                 </div>
               </div>
-              <div className="text-right flex flex-col items-end">
+              <div className="flex shrink-0 flex-col items-end text-right">
                 <div
-                  className={`text-3xl font-black leading-none ${getStockColor(
+                  className={`text-2xl font-black leading-none sm:text-3xl ${getStockColor(
                     status
                   )}`}
                 >
@@ -1398,6 +1417,17 @@ export function InventoryModule() {
                 </span>
               </div>
             </div>
+
+            {/* La columna de valorización solo entra en pantallas grandes;
+                en las chicas va como un renglón. */}
+            <p className="mt-3 text-xs text-muted-foreground lg:hidden">
+              Valorización:{" "}
+              <span className="font-semibold text-primary">
+                ${inventoryValue.toLocaleString()}
+              </span>{" "}
+              (a ${wholesaleUnitPrice.toLocaleString()}/{unitLabel}{" "}
+              {priceLabel})
+            </p>
           </div>
 
           <div className="hidden lg:flex flex-col items-end justify-center px-8 border-l border-dashed min-w-[180px]">
@@ -1414,7 +1444,7 @@ export function InventoryModule() {
             </div>
           </div>
 
-          <div className="flex items-center gap-3 w-full md:w-auto md:pl-4 border-t md:border-t-0 md:border-l pt-4 md:pt-0">
+          <div className="flex w-full items-center gap-3 border-t pt-4 md:w-auto md:border-l md:border-t-0 md:pl-4 md:pt-0 [&>*]:flex-1 md:[&>*]:flex-none">
             <AdjustStockDialog
               item={adjustDialogItem}
               branches={branches}
@@ -1462,19 +1492,19 @@ export function InventoryModule() {
         </div>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <Card className="overflow-hidden border-b-4 border-b-blue-500 shadow-sm">
-          <CardContent className="p-6">
+          <CardContent className="p-4 sm:p-6">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm font-medium text-muted-foreground">
+                <p className="text-xs font-medium text-muted-foreground sm:text-sm">
                   Total Productos
                 </p>
-                <p className="text-3xl font-bold mt-1">
+                <p className="mt-1 break-words text-xl font-bold sm:text-3xl">
                   {totalProductsKpi.toLocaleString()}
                 </p>
               </div>
-              <div className="h-12 w-12 rounded-full bg-blue-500/10 flex items-center justify-center">
+              <div className="hidden h-12 w-12 shrink-0 rounded-full sm:flex bg-blue-500/10 items-center justify-center">
                 <Package className="h-6 w-6 text-blue-500" />
               </div>
             </div>
@@ -1482,17 +1512,17 @@ export function InventoryModule() {
         </Card>
 
         <Card className="overflow-hidden border-b-4 border-b-red-500 shadow-sm">
-          <CardContent className="p-6">
+          <CardContent className="p-4 sm:p-6">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm font-medium text-muted-foreground">
+                <p className="text-xs font-medium text-muted-foreground sm:text-sm">
                   Stock Bajo
                 </p>
-                <p className="text-3xl font-bold mt-1 text-red-500">
+                <p className="mt-1 break-words text-xl font-bold sm:text-3xl text-red-500">
                   {lowStockCountKpi.toLocaleString()}
                 </p>
               </div>
-              <div className="h-12 w-12 rounded-full bg-red-500/10 flex items-center justify-center">
+              <div className="hidden h-12 w-12 shrink-0 rounded-full sm:flex bg-red-500/10 items-center justify-center">
                 <AlertTriangle className="h-6 w-6 text-red-500" />
               </div>
             </div>
@@ -1500,13 +1530,13 @@ export function InventoryModule() {
         </Card>
 
         <Card className="overflow-hidden border-b-4 border-b-green-500 shadow-sm">
-          <CardContent className="p-6">
+          <CardContent className="p-4 sm:p-6">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm font-medium text-muted-foreground">
+                <p className="text-xs font-medium text-muted-foreground sm:text-sm">
                   Valor Total
                 </p>
-                <p className="text-3xl font-bold mt-1">
+                <p className="mt-1 break-words text-xl font-bold sm:text-3xl">
                   ${inventoryValueKpi.toLocaleString()}
                 </p>
                 <span className="text-xs text-muted-foreground">
@@ -1515,7 +1545,7 @@ export function InventoryModule() {
                     : "Valor en Precio de Venta Mayorista"}
                 </span>
               </div>
-              <div className="h-12 w-12 rounded-full bg-green-500/10 flex items-center justify-center">
+              <div className="hidden h-12 w-12 shrink-0 rounded-full sm:flex bg-green-500/10 items-center justify-center">
                 <TrendingUp className="h-6 w-6 text-green-500" />
               </div>
             </div>
@@ -1523,17 +1553,17 @@ export function InventoryModule() {
         </Card>
 
         <Card className="overflow-hidden border-b-4 border-b-orange-500 shadow-sm">
-          <CardContent className="p-6">
+          <CardContent className="p-4 sm:p-6">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm font-medium text-muted-foreground">
+                <p className="text-xs font-medium text-muted-foreground sm:text-sm">
                   Categorías
                 </p>
-                <p className="text-3xl font-bold mt-1">
+                <p className="mt-1 break-words text-xl font-bold sm:text-3xl">
                   {categoriesTotalKpi.toLocaleString()}
                 </p>
               </div>
-              <div className="h-12 w-12 rounded-full bg-orange-500/10 flex items-center justify-center">
+              <div className="hidden h-12 w-12 shrink-0 rounded-full sm:flex bg-orange-500/10 items-center justify-center">
                 <TrendingDown className="h-6 w-6 text-orange-500" />
               </div>
             </div>
@@ -1751,37 +1781,77 @@ export function InventoryModule() {
       <Card>
         <CardHeader className="pb-4">
           <div className="flex flex-col space-y-4">
-            <div className="flex flex-col sm:flex-row gap-4">
-              <div className="relative flex-1">
-                <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-                <Input
-                  placeholder="Buscar productos por nombre..."
-                  value={searchQuery}
-                  onChange={(e) => {
-                    setSearchQuery(e.target.value);
+            <FiltersBar
+              search={
+                <>
+                  <Search className="absolute left-2.5 top-3 h-4 w-4 text-muted-foreground" />
+                  <Input
+                    placeholder="Buscar productos por nombre..."
+                    value={searchQuery}
+                    onChange={(e) => {
+                      setSearchQuery(e.target.value);
+                      setCurrentPage(1);
+                    }}
+                    className="pl-8"
+                  />
+                </>
+              }
+              filters={
+                <FilterField label="Categoría" className="md:w-[240px]">
+                  <select
+                    value={selectedCategory}
+                    onChange={(e) => {
+                      setSelectedCategory(e.target.value);
+                      setCurrentPage(1);
+                    }}
+                    className={filterSelectClassName}
+                  >
+                    <option value="all">Todas las categorías</option>
+                    {categories.map((category) => (
+                      <option key={category.value} value={category.value}>
+                        {category.label}
+                      </option>
+                    ))}
+                  </select>
+                </FilterField>
+              }
+              mobileFilters={
+                <SortSelect
+                  sortKey={sortKey}
+                  sortOrder={sortOrder}
+                  options={INVENTORY_SORT_OPTIONS}
+                  onChange={(key, order) => {
+                    setSortKey(key);
+                    setSortOrder(order);
                     setCurrentPage(1);
                   }}
-                  className="pl-8"
                 />
-              </div>
-              <select
-                value={selectedCategory}
-                onChange={(e) => {
-                  setSelectedCategory(e.target.value);
-                  setCurrentPage(1);
-                }}
-                className="w-full sm:w-[240px] px-3 py-2 border border-input bg-background rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-ring"
-              >
-                <option value="all">Todas las categorías</option>
-                {categories.map((category) => (
-                  <option key={category.value} value={category.value}>
-                    {category.label}
-                  </option>
-                ))}
-              </select>
-            </div>
+              }
+              activeFilters={
+                selectedCategory !== "all"
+                  ? [
+                      {
+                        key: "category",
+                        label:
+                          categories.find(
+                            (category) => category.value === selectedCategory
+                          )?.label ?? "Categoría",
+                        onRemove: () => {
+                          setSelectedCategory("all");
+                          setCurrentPage(1);
+                        },
+                      },
+                    ]
+                  : []
+              }
+              onClearAll={() => {
+                setSelectedCategory("all");
+                setCurrentPage(1);
+              }}
+            />
 
-            <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
+            {/* En el celular el orden está en el panel de Filtros. */}
+            <div className="hidden items-center gap-2 overflow-x-auto pb-1 no-scrollbar md:flex">
               <span className="text-sm text-muted-foreground font-medium mr-2">
                 Ordenar por:
               </span>
